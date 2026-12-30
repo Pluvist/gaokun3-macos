@@ -29,7 +29,7 @@ case "$1" in
       driver/board/gaokun3/bluetooth/BlueTool.c -o "$out/Tools/BlueTool"
     cd "$out/Tools"
     for tool in BlueTool camera-select gk3-pressure gk3-biometry gk3-gpu gk3-frames hbt; do
-      xcrun lipo -verify_arch arm64 "$tool"
+      xcrun lipo "$tool" -verify_arch arm64
       codesign --verify --strict "$tool"
     done
     shasum -a 256 BlueTool >> SHA256SUMS
