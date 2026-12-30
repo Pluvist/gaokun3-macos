@@ -2,7 +2,14 @@
 #include "WifiScan.h"
 #include "WifiScanResult.h"
 #include <cstdlib>
+// Darwin's arm/types.h defines user_addr_t as a distinct 64-bit type.
+// Use the SDK type on Apple hosts and a pointer-sized stand-in elsewhere.
+#if defined(__APPLE__)
+#include <sys/types.h>
+#else
 using user_addr_t=uintptr_t;
+#endif
+static_assert(sizeof(user_addr_t) >= sizeof(uintptr_t));
 @ABI@
 static_assert(sizeof(scan_result)==0x8e8 && offsetof(scan_result,ssid_length)==0x60 &&
               offsetof(scan_result,elements)==0x8c && offsetof(scan_result,timestamp)==0x8d0);
