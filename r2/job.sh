@@ -55,18 +55,31 @@ PY
     # A failed Git transfer may end with early EOF. Keep prior complete
     # checkouts and re-run only the idempotent pinned fetcher. Never
     # retry a failed test, patch or checksum.
-    fetch_pinned() {
+    fetch_sources() {
       local attempt
       for attempt in 1 2 3; do
-        if python3.12 -B tools/fetch.py "$@"; then return 0; fi
+        if "$@"; then return 0; fi
         if [ "$attempt" = 3 ]; then return 1; fi
         echo "Retrying source checkout after attempt $attempt" >&2
         sleep "$((attempt * 5))"
         export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.version GIT_CONFIG_VALUE_0=HTTP/1.1
       done
     }
-    (fetch_pinned)
-    (fetch_pinned --audio-mic)
+    (fetch_sources python3.12 -B tools/fetch.py)
+    (fetch_sources python3.12 -B tools/fetch.py --audio-mic)
+    # The kernel builder normally populates these gitlinks. A standalone
+    # checkout contains empty directories until they are initialized.
+    modules=(drivers/ArmCpu drivers/GopFramebuffer kits/AdrenoPM4 kits/AdrenoFirmware kits/ArmSmmu4K)
+    u=.build/src/UniXNU
+    (fetch_sources git -C "$u" submodule update --init --depth=1 --jobs 3 -- "${modules[@]}")
+    for m in "${modules[@]}"; do
+      expected=$(git -C "$u" rev-parse "HEAD:$m")
+      actual=$(git -C "$u/$m" rev-parse HEAD)
+      test "$expected" = "$actual"
+      echo "Verified $m $actual"
+    done
+    test -s "$u/drivers/GopFramebuffer/NativeLegacyDisplay.cpp"
+    test -s "$u/kits/AdrenoPM4/AdrenoPM4.c"
     PYTHONPATH=tools/_lib python3.12 -B - <<'PY'
 from pathlib import Path
 from tempfile import TemporaryDirectory
