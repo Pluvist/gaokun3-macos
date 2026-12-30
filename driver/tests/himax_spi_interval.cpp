@@ -23,6 +23,7 @@ static constexpr unsigned irq = 175;
 static struct Bus {
     bool useGeni = true, timedFilter = true, singleScan = true, claimed = true;
     bool chunked, irqLatch, hasLastHash, lastFrameIdle;
+    bool desktopDrag = false;
     unsigned seenIrqSeq, dupeStreak, dev, level = 1;
     uint64_t lastContact, lastFrameHash;
     uint16_t wire[geni_frame::wireBytes / 2];
@@ -239,6 +240,35 @@ static bool expiry() {
     printf("two held limit=%u preserved=%d UP and new DOWN passed\n", limit, preserved);
     return preserved && gTouch.timedScans == timed;
 }
+// Exercise the real per-bus desktop route. A firmware hint whose centroid
+// vanished, then one blank scan, must not split a moving desktop drag.
+// Native touch retains its shorter expiry. Held samples cannot advance
+// the SPI timestamp used for the next filter update.
+static void desktopGap(bool desktop) {
+    begin();
+    bus.desktopDrag = desktop;
+    const int id = contacts[0].id;
+    const uint64_t last = bus.lastContact;
+    const auto timed = gTouch.timedScans;
+    frame(-1, false, true);
+    assert(readScan() == 1 && contacts[0].held && contacts[0].id == id);
+    assert(bus.lastContact == last && gTouch.timedScans == timed);
+    frame(-1);
+    if (!desktop) {
+        assert(readScan() == 0 && !bus.lastContact);
+        return;
+    }
+    assert(readScan() == 1 && contacts[0].held && contacts[0].id == id);
+    assert(bus.lastContact == last && gTouch.timedScans == timed);
+    frame(13);
+    assert(readScan() == 1 && !contacts[0].held && contacts[0].id == id);
+    assert(bus.lastContact == start && gTouch.timedScans == timed + 1);
+    assert(solver.filter_rate_hz == 40);
+    frame(-1);
+    assert(readScan() == 1 && contacts[0].held);
+    frame(-1);
+    assert(readScan() == 0 && !bus.lastContact);
+}
 } // namespace gaokun
 int main() {
     using namespace gaokun;
@@ -249,5 +279,8 @@ int main() {
     ok &= held(2, tick);
     ok &= mixedGap();
     ok &= expiry();
+    desktopGap(false);
+    desktopGap(true);
+    puts("PASS native and desktop SPI gap routing, resume interval and lift");
     return ok ? 0 : 1;
 }
