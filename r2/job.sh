@@ -30,6 +30,19 @@ values = {s: f"00000000-0000-4000-8000-{i:012d}" for i, s in enumerate(names, 1)
 with open(os.environ["GK3_APFS_LAYOUT"], "x") as f:
     json.dump(dict(values, bytes=4096), f)
 PY
+    # Stage the pinned Objective-C++ patches, GPU references and touch
+    # headers. A bare checkout would silently skip their host tests.
+    python3.12 -B tools/fetch.py
+    python3.12 -B tools/fetch.py --audio-mic
+    PYTHONPATH=tools/_lib python3.12 -B - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import native_touch
+with TemporaryDirectory() as tmp:
+    native_touch.digitizer(Path(tmp))
+    native_touch.himax_tracker(Path(tmp))
+PY
+    test -s .build/upstream/NativeMetal-latest/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
     python3.12 -B -m unittest discover -s tests -v
     ;;
   *) exit 2 ;;
