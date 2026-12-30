@@ -208,6 +208,8 @@ class GaokunTouch : public IOHIDDevice {
         {"GaokunTouchIOErrors",&GaokunTouchStats::ioErrors},
         {"GaokunTouchHIDErrors",&GaokunTouchStats::hidErrors},
         {"GaokunTouchReports",&GaokunTouchStats::reports},
+        {"GaokunTouchMatched",&GaokunTouchStats::matched},
+        {"GaokunTouchBound",&GaokunTouchStats::bound},
         {"GaokunTouchDrags",&GaokunTouchStats::drags},
         {"GaokunTouchPeak",&GaokunTouchStats::peak},
         {"GaokunTouchDown",&GaokunTouchStats::down},
@@ -310,22 +312,31 @@ public:
         return *out?kIOReturnSuccess:kIOReturnNoMemory;
     }
     bool start(IOService *provider) override {
-        bool desktopDrag=false;
+        bool pointerRecovery=false;
 #if GK3_MAIN && GK3_SPI && GK3_NATIVE_TOUCH
-        desktopDrag=gaokun::bootarg::desktopDrag();
+        pointerRecovery=gaokun::bootarg::pointerRecovery();
 #endif
-        pointer.configure(true,desktopDrag);
+        pointer.configure(true,pointerRecovery);
 #if GK3_NATIVE_TOUCH
         unsigned enabled=1;
 #if GK3_MAIN
         enabled=0;
         GK_BOOT_ARG("gaokun-digitizer",&enabled,sizeof(enabled));
 #endif
-        // Keep wantSpi true in the worker. Only the HID descriptor and
-        // event route change, before IOHIDDevice publishes this service.
-        native=enabled==1 && !desktopDrag && gaokun::bindPanel(this);
+        // The display may publish its UUID just after IOHIDResource. Give
+        // it a bounded startup window before choosing the descriptor. Never
+        // delay explicit pointer recovery, or switch a live collection.
+        GaokunTouchStats::set(gTouch.matched,0);
+        GaokunTouchStats::set(gTouch.bound,0);
+        native=false;
+        if(enabled==1 && !pointerRecovery) {
+            for(unsigned attempt=0;attempt<=20;++attempt) {
+                if(attempt) IOSleep(50);
+                if(gaokun::bindPanel(this)) { native=true; break; }
+            }
+        }
         setProperty("GaokunTouchPointer",native ? 0U : 1U,32);
-        setProperty("GaokunTouchRecovery",desktopDrag ? 1U : 0U,32);
+        setProperty("GaokunTouchRecovery",pointerRecovery ? 1U : 0U,32);
         if(native) {
             setProperty("DisplayIntegrated",true);
             setProperty("DigitizerCollectionDispatch",true);

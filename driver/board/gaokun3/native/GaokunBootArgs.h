@@ -49,11 +49,15 @@ inline uint32_t externalSsMask() {
     get("gk-ssmask",&mask,sizeof(mask));
     return mask<=3 ? mask : 0;
 }
-// This is a HID routing choice, not a request to move the panel to I2C.
-// The installed landscape profile fills the ADSP command line. Select
-// the desktop route there without truncating cover, audio or storage args.
-// Explicit gk-drag=0 restores the native digitizer. The panel still uses SPI.
-// Parse at device start, never for each interrupt or contact.
+// Only the explicit rescue switch should publish an absolute mouse instead
+// of a display-bound touch screen. Both routes can share the SPI reader.
+inline bool pointerRecovery() {
+    uint32_t v=0;
+    return PE_parse_boot_argn("gk-drag",&v,sizeof(v)) && v==1;
+}
+// Preserve the installed panel's conservative bus timings and short-gap
+// filtering for native drags. An explicit gk-drag=0 still selects the
+// original scan policy. Read these switches outside the frame loop.
 inline bool desktopDrag() {
     uint32_t v=0;
     if(PE_parse_boot_argn("gk-drag",&v,sizeof(v)))return v==1;

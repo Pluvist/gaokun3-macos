@@ -747,6 +747,7 @@ struct HarnessState {
     uint64_t nowNs = 1000000ULL;
     bool bootTouchIdleDisable = false;
     unsigned bootDesktopDrag = 0;
+    unsigned delayedDisplayReads = 0, displayReads = 0;
     bool bootTouchFhopDisable = false;
     bool bootLiveRate = false;
     bool mockFrameIdle = false;
@@ -775,8 +776,10 @@ static HarnessState gH{};
 
 struct DisplayService : public IOService {
     OSObject *copyProperty(const char *key) const override {
-        if (!strcmp(key, "IOMFBUUID"))
+        if (!strcmp(key, "IOMFBUUID")) {
+            if (++gH.displayReads <= gH.delayedDisplayReads) return nullptr;
             return OSString::withCString("11111111-2222-3333-4444-555555555555");
+        }
         return nullptr;
     }
 };
@@ -1693,8 +1696,31 @@ int main() {
         resetAll(Scenario::StopWithActiveContact);
         gH.bootDesktopDrag = mode;
         auto *desktop = publishHid();
-        const bool desktopMode = mode == 1u || mode == 3u;
+        const bool desktopMode = mode == 1u;
+        // The installed profile retains the HX drag filter without forcing
+        // a mouse descriptor. The explicit rescue path skips UUID lookup.
+        assert(gaokun::bootarg::desktopDrag() == (mode == 1u || mode == 3u));
+        assert(gaokun::bootarg::pointerRecovery() == desktopMode);
+        assert(gH.displayReads == (desktopMode ? 0u : 1u));
         assert(desktop && desktop->isNative() == !desktopMode);
+        if (!desktopMode) {
+            using namespace pianotouch;
+            IOMemoryDescriptor *hid = nullptr;
+            assert(desktop->newReportDescriptor(&hid) == kIOReturnSuccess && hid);
+            assert(hid->getLength() == kScreenDescriptor.length);
+            assert(!memcmp(hid->getBytesNoCopy(), kScreenDescriptor.bytes, kScreenDescriptor.length));
+            hid->release();
+            const int ids[] = {0, 3}, xs[] = {8300, 15400}, ys[] = {5100, 8100};
+            desktop->frame(1, ids, xs, ys, false);
+            checkWakeTip();
+            desktop->frame(2, ids, xs, ys, false);
+            checkWakeTip();
+            const auto &two = gH.sentReports.back();
+            assert(two[7] == two[1] && two[8] == 2);
+            desktop->frame(0, nullptr, nullptr, nullptr, false);
+            assert(!desktop->routedTip() && gH.sentReports.back()[1] == kSlotValid);
+            assert(gH.sentReports.back()[7] == kSlotValid && !gTouch.drags);
+        }
         if (desktopMode) {
             for (int px : {30, 30, 30, 44, 100, 155, 102, 30}) {
                 const int xx = gaokun::project(px, 2559, 30480);
@@ -1712,6 +1738,20 @@ int main() {
         }
         desktop->stop(gH.provider);
         desktop->release();
+        assert(IOBufferMemoryDescriptor::live == 0u);
+    }
+
+    for (unsigned absent : {1u, 20u, 21u, 100u}) {
+        resetAll(Scenario::StopWithActiveContact);
+        gH.bootDesktopDrag = 3;
+        gH.delayedDisplayReads = absent;
+        const uint64_t start = gH.nowNs;
+        auto *late = publishHid();
+        assert(late && late->isNative() == (absent <= 20));
+        assert(gH.displayReads == (absent <= 20 ? absent + 1 : 21));
+        assert(gH.nowNs - start == (gH.displayReads - 1) * 50000000ULL);
+        late->stop(gH.provider);
+        late->release();
         assert(IOBufferMemoryDescriptor::live == 0u);
     }
 

@@ -15,7 +15,7 @@
   "tests/fixtures/iris/main10-4.au",
   "tests/fixtures/iris/main10.au"
  ],
- "sha": "0f94c41a83897d625bf767be212795a7d40e91f8",
+ "sha": "865345a37e0720a4d90649a9669c7d769b219a41",
  "source": {
   ".gitattributes": [
    "b1156170737e856eb224bac141f0a4f55e4ada3b3520592ecc8c4f331c19a76e",
@@ -410,7 +410,7 @@
    "100644"
   ],
   "board/gaokun3/native/GaokunBootArgs.h": [
-   "698ba5efd5e9f87d5c24b549313ff44675c08cd344f5cee35b94ce96c6ea3f2d",
+   "192b74982b7332561c8901cbb92a2dfba59dc496fde0e8f3a54c7b3a0cd628c2",
    "100644"
   ],
   "board/gaokun3/native/GaokunBootLog.h": [
@@ -878,7 +878,7 @@
    "100644"
   ],
   "board/gaokun3/native/GaokunTouch.cpp": [
-   "d0dc0c1b8161343822a846abc2a626fc8f2fac6d43ccd3d9c4b91f40afa871b8",
+   "814cb17959d46c02518a251c5bee5a4bff282ef7d308da6eace3e08d3f390626",
    "100644"
   ],
   "board/gaokun3/native/GaokunTouchPointer.h": [
@@ -3798,7 +3798,7 @@
    "100644"
   ],
   "tests/test_touch_recovery.py": [
-   "fc0355746f203a62e3ef4bea04119de821b1ccef7b732e5672dae613eb57c913",
+   "d047e329291b4bc36eb7bb4ea03d0f2d1c54c0b5b1458da54ec66648d11b93d8",
    "100644"
   ],
   "tests/test_touch_wifi_menu.py": [
