@@ -19,6 +19,7 @@ extern "C" {
 size_t gk_hx_state_size(void);
 void gk_hx_begin(void *state);
 #if GK3_MAIN
+int gk_hx_decode_desktop(void *state,const uint16_t *frame,size_t length,struct GkContact contacts[10]);
 void gk_hx_clear_contacts(void *state);
 // A held report bridges a miss without sampling a new position.
 bool gk_hx_held_only(const void *state);

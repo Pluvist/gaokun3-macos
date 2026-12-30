@@ -29,7 +29,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         native_touch.himax_tracker(work)
-        for test in ("tpalm_host", "himax_hold", "himax_turn", "himax_motion"):
+        for test in ("tpalm_host", "himax_hold", "himax_turn", "himax_motion", "himax_desktop_gap"):
             run_trace(work, himax, test)
         run_drag(work, himax)
         run_gap(work, himax, args.stress)
@@ -151,7 +151,8 @@ def run_master(work, himax, *, optimized=False):
 
 def run_trace(work, himax, test):
     exe = work / (test + ".exe")
-    subprocess.run(["clang", "-std=gnu11", "-O1", "-g", "-fsanitize=address,undefined",
+    flags = ["-DGK3_MAIN=1"] if test == "himax_desktop_gap" else []
+    subprocess.run(["clang", "-std=gnu11", *flags, "-O1", "-g", "-fsanitize=address,undefined",
                     "-fno-sanitize-recover=all", "-I", himax, "-I", work,
                     ROOT / "tests" / (test + ".c"), himax / "HimaxFrame.c", work / "hx-algo.c",
                     "-o", exe, "-lm"], check=True)

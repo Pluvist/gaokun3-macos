@@ -195,7 +195,7 @@ def hosts(work):
         "struct input_mt_pos { s16 x, y; };\n"
         "struct hx_track { bool active, palm, anchored; u8 debounce, age, missed; s32 x, y; };\n"
         "struct hx_algo { s32 filter_rate_hz; bool fw_finger, touch_active;\n"
-        "  u8 zone_count, touch_start_frames, track_start_debounce; u16 gk_split_gaps; struct hx_track tracks[HIMAX_MAX_TOUCH];\n"
+        "  u8 zone_count, touch_start_frames, track_start_debounce, track_fw_lost_frames; u16 gk_split_gaps; struct hx_track tracks[HIMAX_MAX_TOUCH];\n"
         "  bool palm_seen; uint32_t palm_seen_seq, frame_seq; struct { s16 x, y; u8 id; } gk_cancel; };\n"
         "static inline s32 clamp_val(s32 v, s32 lo, s32 hi) { return v < lo ? lo : v > hi ? hi : v; }\n"
         "#ifdef __cplusplus\nextern \"C\" {\n#endif\n"

@@ -188,6 +188,7 @@ struct Spi {
     bool claimed;
 #if GK3_MAIN
     bool useGeni, chunked, singleScan, timedFilter, rawChanged, irqLatch, hasLastHash, lastFrameIdle;
+    bool desktopDrag;
     GeniFrameMeta frameMeta;
     uint64_t lastContact, lastFrameHash;
     unsigned geniErrLogs, dupeStreak;
@@ -622,8 +623,11 @@ int readAndDecodeOnce(GkContact contacts[10], uint16_t hdr[2], bool dedupe = fal
             absolutetime_to_nanoseconds(start-bus.lastContact,&elapsed);
         filterHz=gk_hx_set_interval(bus.solver,elapsed);
     }
+    if(bus.desktopDrag)
+        rc=gk_hx_decode_desktop(bus.solver,bus.wire,sizeof(bus.wire),contacts);
+    else
 #endif
-    rc=gk_hx_decode(bus.solver,bus.wire,sizeof(bus.wire),contacts);
+        rc=gk_hx_decode(bus.solver,bus.wire,sizeof(bus.wire),contacts);
 #if GK3_MAIN
     if(bus.useGeni && !bus.chunked) {
         if(rc==-1) {
@@ -928,6 +932,7 @@ bool openSpi() {
     }
     gk_hx_begin(bus.solver);
 #if GK3_MAIN
+    bus.desktopDrag=bootarg::desktopDrag();
     unsigned geniOn=0;
     bus.singleScan=GK_BOOT_ARG("gaokun-touch-geni",&geniOn,sizeof(geniOn)) && geniOn==1;
     unsigned timed=0,extra=0;
@@ -940,7 +945,7 @@ bool openSpi() {
     bus.timedFilter=bus.singleScan && GK_BOOT_ARG("gaokun-touch-sync",&timed,sizeof(timed))
         && timed==1 && !(PE_parse_boot_argn("gaokun-touch-filter",&extra,sizeof(extra)) && extra==1);
     if(bus.singleScan) {
-        unsigned fast12M=bootarg::desktopDrag()?0U:1U;
+        unsigned fast12M=bus.desktopDrag?0U:1U;
         PE_parse_boot_argn("gk-touch-12m",&fast12M,sizeof(fast12M));
         bool try12M=(fast12M!=0U);
         for(unsigned attempt=0U; attempt<2U; ++attempt) {

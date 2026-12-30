@@ -72,7 +72,26 @@ int gk_hx_frame_hash(const uint16_t *frame, size_t length, uint64_t *hashOut) {
     if (hashOut) *hashOut = h;
     return 0;
 }
-int gk_hx_decode(void *state,const uint16_t *frame,size_t length,struct GkContact contacts[10]) {
+#if GK3_MAIN
+// A weak centroid can disappear one scan before the first empty firmware
+// report. Count that first empty report as a single miss on a moving tip.
+// Only an established sole finger qualifies. A second empty frame releases
+// it, as does the ordinary two-frame lift from an uninterrupted drag.
+static bool gk_hx_drag_gap(const struct hx_algo *a) {
+    if(!a->touch_active || a->gk_cancel.id || a->track_fw_lost_frames!=1 ||
+       (a->palm_seen && a->palm_seen_seq==a->frame_seq))return false;
+    bool one=false;
+    for(unsigned i=0;i<HIMAX_MAX_TOUCH;++i) {
+        const struct hx_track *t=&a->tracks[i];
+        if(!t->active)continue;
+        if(one || t->palm || t->debounce || t->anchored || t->missed!=1)return false;
+        one=true;
+    }
+    return one;
+}
+#endif
+static int decode_frame(void *state,const uint16_t *frame,size_t length,
+                        struct GkContact contacts[10],bool desktop) {
     if(!state || !frame || !contacts || length!=5132 || frame[0]!=0xa55a)return -1;
     uint32_t sum=0;
     for(unsigned i=1;i<2+HX_PIXELS+128;++i)sum+=frame[i];
@@ -80,6 +99,11 @@ int gk_hx_decode(void *state,const uint16_t *frame,size_t length,struct GkContac
     const uint16_t *fw=frame+2+HX_PIXELS;
     if(fw[6])return -3;
     struct hx_algo *a=state;
+#if GK3_MAIN
+    const bool priorFinger=a->fw_finger;
+#else
+    (void)desktop;
+#endif
     a->fw_finger=(fw[54]&255)!=255 || (fw[55]&255)!=255;
     hx_preprocess_frame(a,frame+2);
     hx_detect_macro_zones(a);
@@ -91,7 +115,14 @@ int gk_hx_decode(void *state,const uint16_t *frame,size_t length,struct GkContac
     int n=0;
     hx_expand_and_resolve(a,pos,&n);
     if(n<0 || n>HIMAX_MAX_TOUCH)return -4;
+#if GK3_MAIN
+    const bool bridge=desktop && priorFinger && !a->fw_finger && !n && gk_hx_drag_gap(a);
+    if(bridge)a->track_fw_lost_frames=2;
+#endif
     hx_track_contacts(a,pos,n);
+#if GK3_MAIN
+    if(bridge)a->track_fw_lost_frames=1;
+#endif
     if(!a->touch_active) {
         // Only matches age a track. Two unrelated spikes (or a spike
         // reclassified as a palm) must not confirm each other's DOWN.
@@ -154,7 +185,13 @@ int gk_hx_decode(void *state,const uint16_t *frame,size_t length,struct GkContac
     return n;
 }
 
+int gk_hx_decode(void *state,const uint16_t *frame,size_t length,struct GkContact contacts[10]) {
+    return decode_frame(state,frame,length,contacts,false);
+}
 #if GK3_MAIN
+int gk_hx_decode_desktop(void *state,const uint16_t *frame,size_t length,struct GkContact contacts[10]) {
+    return decode_frame(state,frame,length,contacts,true);
+}
 #include "GaokunPenMaster.h"
 // linux-patches 023f5d7 input/0029 and EGoTouchRev 6365e32 BuildStylus.
 // The pinned tracker leaves frame[] intact after hx_preprocess_frame.

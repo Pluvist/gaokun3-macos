@@ -15,7 +15,7 @@
   "tests/fixtures/iris/main10-4.au",
   "tests/fixtures/iris/main10.au"
  ],
- "sha": "6d2b8becfc2b4e18eb2f10451817f79c7259275d",
+ "sha": "acc57cc63c88f5db775723d41474c9eec554089e",
  "source": {
   ".gitattributes": [
    "b1156170737e856eb224bac141f0a4f55e4ada3b3520592ecc8c4f331c19a76e",
@@ -1110,7 +1110,7 @@
    "100644"
   ],
   "board/gaokun3/native/Himax/GaokunSpi.cpp": [
-   "034289f6b6ef6be72e96e3d76923faf8181566b470479d578ff95f95a32496b4",
+   "7cb1c0ca527253e742cde2826bce4d08efdce46ff6b4d0ae21fd3458c513ac84",
    "100644"
   ],
   "board/gaokun3/native/Himax/GaokunSpi.h": [
@@ -1138,11 +1138,11 @@
    "100644"
   ],
   "board/gaokun3/native/Himax/HimaxFrame.c": [
-   "577ba604be00642a1aa92f9e900c2d2995d8679c0ffb26d9fe981ca82516a7b2",
+   "989219325716b8307d0e48a99ecbb529596b50d498533e6685c694fdc0e3271a",
    "100644"
   ],
   "board/gaokun3/native/Himax/HimaxFrame.h": [
-   "2f8395e945cbf8134db996af170e7917d2ac432608841fbdee97404e58fcac89",
+   "3a4754b0ef6a47644b70a58865eb29d39e7460ce39eee2aaf04b7d12a0879e49",
    "100644"
   ],
   "board/gaokun3/native/Himax/NOTICE": [
@@ -2430,7 +2430,7 @@
    "100644"
   ],
   "tests/check_rework.py": [
-   "34c53852ecdb52c7a84fc85fe8e616fee751b333f8ad8420d04220ba1191b293",
+   "e785be7c97fae51d450e6ab88268078d9f2d2599144d566758328e8124d81b23",
    "100644"
   ],
   "tests/cover_input.py": [
@@ -3037,6 +3037,10 @@
    "845e1d424bc34588055acb17351e176a044b5058a1b3e25c1330885e57d5fcac",
    "100644"
   ],
+  "tests/himax_desktop_gap.c": [
+   "707c3b0d961975fd23a1c853254bfa35a72e5b1948c92a0551b90045c78c3309",
+   "100644"
+  ],
   "tests/himax_digitizer_replay.cpp": [
    "7eaf53ab5516fc358e5dc5a29880994bf0c88de08146097f1f90dcade44690b7",
    "100644"
@@ -3138,7 +3142,7 @@
    "100644"
   ],
   "tests/himax_tracker_host.py": [
-   "3b5fc076f62d1eb416567e2ded1823267e03a50e91dfaaf822b939ed228617b7",
+   "96a35242646bbc0f92b0c68e447ec980cc8c83e7a58b201394013ed437570e78",
    "100644"
   ],
   "tests/himax_turn.c": [
