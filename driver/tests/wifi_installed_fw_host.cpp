@@ -61,6 +61,14 @@ int main() {
     Volume v;
     assert(v.read(false)==fw::ErrBpb && v.calls==1 && !v.allocs);
     assert(v.read()==fw::Ok);
+    // mkfs.fat 4.2 -F 32 -s 8 -n MAC27EFI on 1 GiB with 63 sectors/track.
+    put(v.bpb+32,2097144);assert(v.read()==fw::ErrBpb && !v.allocs);
+    v.bpb[24]=63;assert(v.read()==fw::Ok);
+    assert(v.read(false)==fw::ErrBpb && !v.allocs);
+    for(unsigned sectors:{2097143u,2097145u,2097081u,2097153u}) {
+        put(v.bpb+32,sectors);assert(v.read()==fw::ErrBpb && !v.allocs);
+    }
+    put(v.bpb+32,2097152);v.bpb[24]=0;
     assert(v.read(true,"other.bin")==fw::ErrBpb && !v.allocs);
     assert(v.read(true,"board-2.bin",32)==fw::ErrBpb && !v.allocs);
     for(unsigned off:{11u,13u,14u,16u,32u,36u,40u,44u,66u,71u,82u,510u}) {

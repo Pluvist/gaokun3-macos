@@ -314,12 +314,16 @@ template <typename ReadFn>
 bool installedVolume(Workspace &ws, ReadFn &readBytes, Bpb &bpb) {
     const auto *sec = ws.clusBuf;
     constexpr uint32_t sectors = 2U * 1024U * 1024U;
-    if (!parseBpb(sec, bpb, false) ||
-        memcmp(sec + 71, kMac27EfiLabel, sizeof(kMac27EfiLabel)) ||
-        sec[66] != 0x29U || bpb.totalSec != sectors || bpb.secPerClus != 8U ||
+    if (!parseBpb(sec, bpb, false)) return false;
+    // dosfstools 4.2 can truncate the *filesystem* to the last full
+    // 63-sector track. The partition itself is still exactly 1 GiB.
+    const bool trackAligned = rd16(sec + 24) == 63U &&
+        bpb.totalSec == sectors - sectors % 63U;
+    if (memcmp(sec + 71, kMac27EfiLabel, sizeof(kMac27EfiLabel)) ||
+        sec[66] != 0x29U || (bpb.totalSec != sectors && !trackAligned) || bpb.secPerClus != 8U ||
         bpb.reservedSec != 32U || bpb.rootClus != 2U || rd32(sec + 40) ||
         bpb.fatSizeSec < 2044U || bpb.fatSizeSec > 2056U ||
-        bpb.fatSizeSec * 128U < 2U + (sectors - bpb.dataStartLba) / 8U)
+        bpb.fatSizeSec * 128U < 2U + (bpb.totalSec - bpb.dataStartLba) / 8U)
         return false;
     // install.py writes this only after the system and EFI readback.
     // It is a format marker. WifiBlob still checks the pinned byte size
