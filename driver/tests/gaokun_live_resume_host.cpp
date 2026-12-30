@@ -128,7 +128,9 @@ Desktop *published;
 static uint64_t storage[nm::live::pixels+nm::live::page/sizeof(uint64_t)]{};
 static const auto source=storage+((nm::live::page-uintptr_t(storage)%nm::live::page)
                                    %nm::live::page)/sizeof(uint64_t);
-static uint32_t output[nm::live::pixels]{};
+// The presenter writes two pixels per store. Mach-O need only align a
+// uint32_t array to four bytes, even when this fixture is shared by UBWC.
+alignas(8) static uint32_t output[nm::live::pixels]{};
 static uint8_t lut[1]{};
 struct Job {
     bool armed=true, paired=true, coherent=false, pack565=false, input8=false;
@@ -339,6 +341,12 @@ static void unavailable(bool ubwc) {
     // differ from a well-formed request with an unavailable import below.
     const auto polls=hw.polls;
     assert(c.present(0)==0 && c.present(43,nullptr,nullptr)==0);
+    // With otherwise valid geometry a four-byte offset still fails
+    // before the presenter can acquire the outstanding scanout.
+    alignas(8) static uint32_t shifted[nm::live::pixels+1]{};
+    assert(uintptr_t(output)%8==0 && uintptr_t(shifted+1)%8==4);
+    assert(gaokun_live_present(shifted+1,sizeof(output),6400,source,nm::live::inputBytes,
+                               nm::live::pitch,lut,43,nullptr,nullptr,nullptr,nullptr)==0);
     assert(hw.polls==polls && hw.pinned==1041 && !c.panel.lateResumed);
     c.retained();
     hw.resident=false;

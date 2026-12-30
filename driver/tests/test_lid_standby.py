@@ -1323,6 +1323,7 @@ int main(int argc, char **argv) {
             harness.write_text(r"""
 #include <assert.h>
 #include <atomic>
+#include <chrono>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1434,6 +1435,7 @@ static bool gSmartChgSaw80 = false;
 static bool gSmartChgSaw100 = false;
 static bool gSmartChgSawMidCheck = false;
 static bool gSawNtcFaultCleared = false;
+static std::atomic<uint64_t> ntcReads{0};
 static bool gSawHotNtcSweep = false;
 static bool gSawNtcClearedOnInvalidStatus = false;
 static gaokun::thermal::PressureGovernor gNtcGov{};
@@ -1752,6 +1754,18 @@ void IOSleep(unsigned ms) {
         return;
     }
     if (gIdentityNtcMode) {
+        // The mock advances 206 ticks without sleeping. A ready reader
+        // can miss every valid sample on a single scheduled CPU. Hold
+        // the first full sweep before the fault sequence until it sees
+        // real telemetry. Never wait indefinitely for a broken producer.
+        if (gLidConsumed == 101U) {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            while (ntcReads.load(std::memory_order_acquire) == 0 &&
+                   std::chrono::steady_clock::now() < deadline) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            assert(ntcReads.load(std::memory_order_acquire) > 0);
+        }
         if (gLidConsumed == 104U) { // right after 3 consecutive EC faults in NTC mode
             int16_t ch[20]{}, mx = 0, med = 0;
             assert(gaokun_ec_ntc_telemetry(ch, &mx, &med) == 0U);
@@ -2306,7 +2320,6 @@ int main(int argc, char **argv) {
         assert(gThreadFn != nullptr);
         std::atomic<bool> done{false};
         std::atomic<bool> readerReady{false};
-        std::atomic<uint64_t> ntcReads{0};
         auto ntcReader = [&]() {
             readerReady.store(true, std::memory_order_release);
             while (!done.load(std::memory_order_acquire)) {
@@ -2317,7 +2330,7 @@ int main(int argc, char **argv) {
                 } else {
                     assert((mask & (1U << 2U)) == 0U); // 0x08 open NTC filtered
                     assert(mx >= -200 && mx <= 1200 && med >= -200 && med <= 1200 && med <= mx);
-                    ntcReads.fetch_add(1, std::memory_order_relaxed);
+                    ntcReads.fetch_add(1, std::memory_order_release);
                 }
             }
         };

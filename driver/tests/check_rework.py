@@ -307,6 +307,8 @@ def cached_transport_tests():
 
 
 def integration():
+    failures = []
+    count = 0
     for script, *args in (("usb_c_recovery",), ("usb_store_pressure", "--sanitize"),
                           ("cover_input",), ("pen_input_completion",),
                           ("pen_input_stop",), ("gpu_dispatch_host",), ("gpu_submit_gap",),
@@ -325,7 +327,16 @@ def integration():
                           ("thermal_pair_host", "--sanitize"), ("ecowake_host", "--sanitize"), ("egate_host", "--sanitize"),
                           ("evm_source_host", "--sanitize"), ("eswap_dispatch",), ("wifi_link_host",),
                           ("gaokun_flush_accounting_host",), ("wifi_worker_wake_host",)):
-        sp.run([sys.executable, "-B", ROOT / "tests" / (script + ".py"), *args], check=True)
+        print("RUN integration", script, *args, flush=True)
+        count += 1
+        try:
+            sp.run([sys.executable, "-B", ROOT / "tests" / (script + ".py"), *args], check=True)
+        except sp.CalledProcessError as exc:
+            failures.append((script, exc.returncode))
+            print("FAIL integration", script, exc.returncode, file=sys.stderr, flush=True)
+    if failures:
+        raise SystemExit(f"{len(failures)} of {count} independent integration checks failed: {failures}")
+    print("PASS integration", count, flush=True)
 
 
 if __name__ == "__main__":
@@ -351,7 +362,7 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory() as tmp:
             bluetooth(Path(tmp))
         sys.exit(0)
-    sp.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", ROOT / "tests"], check=True)
+    sp.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", ROOT / "tests", "-v"], check=True)
     integration()
     cached_transport_tests()
     # The offline harness stays self-contained. A device build also tests
