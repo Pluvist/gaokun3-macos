@@ -7,7 +7,7 @@ run-name: R2 ${{ inputs.group }} (${{ github.run_number }})
         type: choice
         required: true
         default: all
-        options: [all, kernel, audio, checks]
+        options: [all, kernel, audio, checks, tools]
       envelope:
         description: Commit with sealed compact inputs for the kernel job
         type: string
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: ${{ fromJSON(inputs.group == 'all' && '["kernel","audio","checks"]' || inputs.group == 'kernel' && '["kernel"]' || inputs.group == 'audio' && '["audio"]' || '["checks"]') }}
+        kind: ${{ fromJSON(inputs.group == 'all' && '["kernel","audio","checks","tools"]' || inputs.group == 'kernel' && '["kernel"]' || inputs.group == 'audio' && '["audio"]' || inputs.group == 'tools' && '["tools"]' || '["checks"]') }}
     env:
       KIND: ${{ matrix.kind }}
       PYTHONDONTWRITEBYTECODE: '1'

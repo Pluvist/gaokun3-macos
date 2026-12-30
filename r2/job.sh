@@ -20,6 +20,26 @@ case "$1" in
     test -s "$out/audio-hal.zip"
     test -s "$out/audio-hal.sha256"
     ;;
+  tools)
+    mkdir "$out" "$RUNNER_TEMP/tool-build"
+    bash upgrade/tablet_tools.sh "$PWD/driver" "$PWD/diagnostics" "$out" "$RUNNER_TEMP/tool-build"
+    # Keep the Bluetooth development tool separate from the macOS service.
+    # Compile and sign it only. Do not run it on CI.
+    xcrun --sdk macosx clang -arch arm64 -O2 -fblocks -Wall -Wextra -Werror \
+      driver/board/gaokun3/bluetooth/BlueTool.c -o "$out/Tools/BlueTool"
+    cd "$out/Tools"
+    for tool in BlueTool camera-select gk3-pressure gk3-biometry gk3-gpu gk3-frames hbt; do
+      xcrun lipo -verify_arch arm64 "$tool"
+      codesign --verify --strict "$tool"
+    done
+    shasum -a 256 BlueTool >> SHA256SUMS
+    shasum -a 256 -c SHA256SUMS
+    printf '%s\n' "$REV" > source-revision
+    /usr/bin/zip -X -q ../tools.zip BlueTool camera-select gk3-pressure gk3-biometry \
+      gk3-gpu gk3-frames hbt SHA256SUMS source-revision
+    cd ..
+    shasum -a 256 tools.zip > tools.sha256
+    ;;
   checks)
     cd driver
     export GK3_APFS_LAYOUT="$RUNNER_TEMP/test-layout.json"

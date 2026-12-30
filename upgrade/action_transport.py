@@ -17,7 +17,13 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 INPUTS = ("gaokun-osk", "unixnu-absentd", "unixnu-wpa_supplicant", "Installed.vroot", "layout.json")
 REFS = ("GK3USB.CFG", "SHA256SUMS")
-PRODUCTS = ("candidate.zip", "candidate-bt.zip", "audio-hal.zip", "audio-hal.sha256")
+RETURNS = {
+    "kernel": ("candidate.zip", "candidate-bt.zip"),
+    "audio": ("audio-hal.zip", "audio-hal.sha256"),
+    "checks": (),
+    "tools": ("tools.zip", "tools.sha256"),
+}
+PRODUCTS = tuple(name for group in RETURNS.values() for name in group)
 MAGIC = b"GK3-R2-01"
 LIMIT = 512 << 20
 
@@ -29,7 +35,7 @@ def checked_id(value):
 
 
 def context(kind, revision):
-    if kind not in ("inputs", "kernel", "audio", "checks"):
+    if kind != "inputs" and kind not in RETURNS:
         raise ValueError("unexpected build group")
     return MAGIC + b"/" + kind.encode("ascii") + b"/" + checked_id(revision).encode("ascii")
 
@@ -94,7 +100,7 @@ def install(source, folder, key, revision):
 
 
 def save(folder, log, out, key, revision, kind):
-    names = {"kernel": PRODUCTS[:2], "audio": PRODUCTS[2:], "checks": ()}[kind]
+    names = RETURNS[kind]
     files = {}
     for name in names:
         p = folder / name
@@ -116,7 +122,7 @@ def save(folder, log, out, key, revision, kind):
 def main():
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("kind", choices=("inputs", "kernel", "audio", "checks"))
+    p.add_argument("kind", choices=("inputs", *RETURNS))
     p.add_argument("revision", type=checked_id)
     p.add_argument("file", type=Path)
     p.add_argument("directory", type=Path)

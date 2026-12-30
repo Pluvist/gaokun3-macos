@@ -10,9 +10,9 @@ support is incomplete. Keep a known working boot option.
   of [gaokun3/macos](https://github.com/gaokun3/macos), file modes and SHA-256
   digests. On a fresh checkout, run `python3.12 -B r2/source.py` once to verify
   the tree and fetch unchanged firmware and media fixtures from the pinned base.
-* [Workflow](.github/workflows/r2.yml) is manual and owner-only. The three
-  macOS arm64 jobs exercise the kernel and EFI export, audio HAL pair, and
-  Python regression suite independently. The Bluetooth TTY kernel is a separate
+* [Workflow](.github/workflows/r2.yml) is manual and owner-only. The four
+  macOS arm64 jobs exercise the kernel and EFI export, audio HAL pair,
+  command-line tools and Python regression suite independently. The Bluetooth TTY kernel is a separate
   development build. It is never installed by the daily updater.
 
 The upgrade tools check a particular reference manifest and volume layout.
