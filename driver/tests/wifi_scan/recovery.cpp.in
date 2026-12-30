@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// The real control publisher returns success only after enqueue_send.
+// No scan command can be executed by the daemon while that enqueue keeps failing.
+extern "C" {
+    extern unsigned reject_power;
+    void seed_serial(uint64_t);
+    uint64_t current_id();
+}
+unsigned scenario; unsigned failAck, unsolicitedDone, unsolicitedError, timedOut, validLost, redundant, zeroID, priorAck;
+static void recovery(unsigned i) {
+    clean(); settle();
+    const unsigned d=done, sent=sends;
+    // The UI sees the desired ON. Both worker-side enable and control publication fail.
+    cycle(); reject_power=1; transport(0);
+    assert(!start(5180));
+    nw_mainline_run();
+    nw_wifi_status raw{}; nw_wifi_status_get(&raw);
+    assert(!reject_power && raw.state==NW_STA_OFF && waiting() && queued());
+    assert(start(5180)==ENETDOWN && sends==sent);
+    assert(!gaokun_wifi_set_power(true,false));
+    assert(!start(5180) && acked() && waiting());
+    nw_mainline_run();
+    failAck+=done!=d || !gScanning || !waiting() || !queued();
+    // The worker ran, but its event is still queued locally. A terminal response
+    // delivered during this window cannot belong to the new request.
+    const unsigned before=done;
+    transport(1); finish(i&1); transport(0);
+    const bool consumed=done!=before || !gScanning || !waiting() || !queued();
+    if(i&1) unsolicitedError+=consumed; else unsolicitedDone+=consumed;
+    if(consumed) assert(!start(5180)); // explicitly recover to exercise the next phases
+    const uint64_t request=current_id();
+    for(unsigned retry=0;retry<=i%5;++retry) {
+        assert(!start(5180) && start(1)==ENETDOWN && request==current_id());
+        nw_mainline_run(); assert(waiting() && queued() && sends==sent);
+    }
+    ticks+=11999; transport(1); nw_mainline_run();
+    assert(!queued() && waiting() && current_id()==request);
+    const unsigned events=done;
+    finish((i>>1)&1);
+    validLost+=gScanning || waiting() || done!=events+1;
+    nw_mainline_run(); redundant+=sends!=sent+1;
+}
+static void old_state(unsigned i) {
+    clean();
+    // Every other case wraps UINT64_MAX. The others reuse the low 32 bits, with
+    // an old callback dequeued and a fresh ID allocated before it acquires gLock.
+    seed_serial((i&1) ? UINT64_MAX-1 : i);
+    assert(!start(5180)); nw_mainline_run();
+    const unsigned d=done;
+    ticks+=12000;
+    preempt(1,[](){
+        // scan_ack_pending is already dequeued. No live slot is overwritten.
+        if ((scenario&1)==0) seed_serial((uint64_t(1)<<32)+scenario);
+        restart();
+    });
+    nw_mainline_run();
+    zeroID+=!current_id();
+    priorAck+=done!=d || !gScanning || !waiting() || !queued();
+    nw_mainline_run(); const unsigned before=done;
+    finish(0);
+    validLost+=done!=before+1 || waiting() || gScanning;
+    clean();
+    // An ack-only timeout must complete once, even after repeated send failures.
+    transport(0); const unsigned e=done;
+    assert(!start(5180)); nw_mainline_run();
+    ticks+=11999; assert(!start(5180)); nw_mainline_run();
+    assert(waiting() && queued());
+    ticks+=1; nw_mainline_run();
+    timedOut+=waiting() || queued() || done!=e+1 || gScanning;
+    transport(1); assert(!start(5180));
+    nw_mainline_run(); finish(0);
+    timedOut+=done!=e+2 || waiting() || gScanning;
+}
+// A's cancel is being delivered with B queued. Replace B or disconnect before
+// the callback acquires gLock. The worker must not publish B after it returns.
+static void cancel_during_ack(unsigned i) {
+    clean(); assert(!start()); restart();
+    const unsigned sent=sends, d=done;
+    if (i&1) preempt(1,restart);
+    else preempt(1,[](){ nw_wifi_disconnect(); });
+    nw_mainline_run();
+    assert(!where && sends==sent && done==d && acked());
+    assert(queued()==int(i&1) && waiting()==int(i&1));
+    nw_mainline_run();
+    if (i&1) { assert(sends==sent+1 && waiting()); finish(0); }
+    assert(sends==sent+(i&1) && done==d+1 && !gScanning && !waiting() && !acked());
+}
+static void failed_enable() {
+    clean(); cycle(); reject_power=1;
+    const unsigned sent=sends, d=done;
+    assert(!start(5180));
+    nw_mainline_run(); // Publication is possible even though enabling failed.
+    assert(!reject_power && waiting() && queued() && sends==sent);
+    ticks+=11999; nw_mainline_run();
+    assert(waiting() && queued() && sends==sent);
+    ticks+=1; nw_mainline_run();
+    assert(!waiting() && !queued() && !acked() && !gScanning && done==d && sends==sent);
+}
+int main() {
+    nw_wifi_events ev{}; ev.scan_done=on_scan_done;
+    nw_wifi_set_events(&ev); setup();
+    for(scenario=0;scenario<n;++scenario) {
+        recovery(scenario); old_state(scenario);
+        cancel_during_ack(scenario); failed_enable();
+    }
+    clean();
+    std::printf("@NAME@ n=%u ack_after_failure=%u stale_while_queued=%u stale_failure=%u old_timeout=%u timeout_loss=%u first_loss=%u duplicate=%u zero_id=%u\n",
+        n,failAck,unsolicitedDone,unsolicitedError,priorAck,timedOut,validLost,redundant,zeroID);
+    std::fflush(stdout);
+    @CHECK@
+}

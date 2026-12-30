@@ -1,0 +1,90 @@
+--- a/hx-algo.h
++++ b/hx-algo.h
+@@ -76,6 +76,8 @@
+ 	bool is_edge;
+ 	u16  zone_area;   /* area of the macro-zone this contact came from */
+ };
++
++struct hx_drag_sample { s16 x, y; u16 dt; };
+ 
+ /**
+  * struct hx_track - persistent touch slot state.
+@@ -89,6 +91,10 @@
+  * @palm:       HX_TRK_PALM_* once the track turned out to be part of a hand
+  */
+ struct hx_track {
++	struct hx_drag_sample drag[8];
++	s16 drag_report_x, drag_report_y; /* report-only offsets in pixels */
++	u8 drag_count;
+ 	bool active;
++	s8 drag_run_x, drag_run_y;
+ 	s32  x;
+ 	s32  y;
+@@ -109,6 +115,8 @@
+ 	 * settled.
+ 	 */
+ 	bool anchored;
++	bool drag_turn;
++	u16 drag_idle;
+ 	s32  anchor_x;
+ 	s32  anchor_y;
+ 	s32  ref_x;
+@@ -471,8 +479,8 @@
+ 		*x = trk->anchor_x;
+ 		*y = trk->anchor_y;
+ 	} else if (algo->track_filter_mincutoff > 0) {
+-		*x = (trk->fx + 128) >> 8;
+-		*y = (trk->fy + 128) >> 8;
++		*x = ((trk->fx + 128) >> 8) + trk->drag_report_x;
++		*y = ((trk->fy + 128) >> 8) + trk->drag_report_y;
+ 	} else {
+ 		*x = trk->x;
+ 		*y = trk->y;
+--- a/hx-algo.c
++++ b/hx-algo.c
+@@ -11,6 +11,7 @@
+  */
+ 
+ #include "hx-algo.h"
++#include "HimaxDrag.h"
+ 
+ /* Raw baseline value output by the firmware when no touch is present. */
+ #define HX_BASELINE  0x7ffe
+@@ -2290,6 +2291,7 @@
+ static void hx_track_unanchor(const struct hx_algo *algo, struct hx_track *trk)
+ {
+ 	trk->anchored = false;
++	trk->drag_count = 0;
+ 	if (algo->track_tap_snap && algo->track_filter_mincutoff > 0)
+ 		hx_filter_snap(algo, trk);
+ }
+@@ -2597,6 +2599,7 @@
+ 			trk->x = det[m->det_idx].x;
+ 			trk->y = det[m->det_idx].y;
+ 		}
++		bool contiguous = gk_drag_ready(algo, trk, det_cnt);
+ 		trk->missed = 0;
+ 		if (m->det_idx < algo->contact_count)
+ 			trk->signal_sum = algo->contacts[m->det_idx].signal_sum;
+@@ -2635,9 +2638,11 @@
+ 				trk->ref_y = trk->y;
+ 			}
+ 		} else {
++			s32 fx = trk->fx, fy = trk->fy;
+ 			hx_filter_update(algo, trk);
++			bool dragging = gk_drag_update(algo, trk, contiguous, fx, fy);
+ 			/* Released for good once it moves; also when the lock is off. */
+-			if (trk->anchored && hx_track_left_anchor(algo, trk))
++			if (trk->anchored && (dragging || hx_track_left_anchor(algo, trk)))
+ 				hx_track_unanchor(algo, trk);
+ 		}
+ 
+@@ -2747,6 +2752,8 @@
+ 			continue;
+ 
+ 		born |= 1u << i;
++		trk->drag_count = 0;
++		trk->drag_report_x = trk->drag_report_y = 0;
+ 		trk->active   = true;
+ 		trk->age      = 1;
+ 		trk->missed   = 0;

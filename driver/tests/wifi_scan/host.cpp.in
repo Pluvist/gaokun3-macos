@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+#include <cassert>
+#include <cerrno>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+#include "WifiScanPolicy.h"
+#include "nw_abi.h"
+extern "C" {
+    uint64_t ticks=30001;
+    extern unsigned sends, spins;
+    void state(unsigned);
+    void finish(int);
+    void setup(void);
+    void seed_cache(unsigned,unsigned,unsigned);
+    void seed_full_cache(unsigned);
+    void transport(int);
+    int waiting(void);
+    int queued(void);
+    int acked(void);
+    void nw_mainline_run(void);
+    void host_interleave(int);
+}
+using u8=uint8_t;
+using u32=uint32_t;
+static_assert(sizeof(nw_wifi_events)==7*sizeof(void *));
+enum { kScanTypeCached=3, kEvScanDone=10, kEvPowerChanged=1, kEvScanCacheUpdated=15 };
+bool gUserJoin, gPower=true;
+unsigned wakes,done,armed,depth,gResultsShown;
+uint64_t gLinkUpMs=1;
+int gLock;
+void lck_mtx_lock(int) { assert(!spins && !depth); host_interleave(1); assert(!depth++); }
+void lck_mtx_unlock(int) { assert(!spins && depth--==1); }
+void sheng_wifi_wake() { ++wakes; }
+bool prepare_disconnect(bool &) { assert(depth); nw_wifi_disconnect(); return true; }
+void publish_disconnect(bool) { assert(!depth); }
+unsigned cacheEvents;
+void post_event(int type,void*,int) {
+    assert(!depth && !spins);
+    if(type==kEvScanDone) ++done;
+    if(type==kEvScanCacheUpdated) ++cacheEvents;
+}
+void log(int,const char*,...) {}
+uint64_t continuous_ms() { return ticks; }
+sheng_wifi_air gAir;
+using thread_call_param_t=void*;
+using thread_call_t=void(*)(void*,void*);
+constexpr int kMillisecondScale=1;
+struct Timer {
+    thread_call_t fn; void* arg; uint64_t at;
+    void fire() const { assert(fn && ticks>=at); fn(nullptr,arg); }
+} timer;
+thread_call_t thread_call_allocate(thread_call_t fn,void*) { return fn; }
+void clock_interval_to_deadline(unsigned ms,int,uint64_t* at) { *at=ticks+ms; }
+void thread_call_enter1_delayed(thread_call_t fn,void* arg,uint64_t at) {
+    assert(fn && depth && !spins);
+    timer={fn,arg,at}; ++armed;
+}
+@STATE@
+@EVENT@
+@POWER@
+int start(uint32_t freq=0,bool cached=false) {
+    unsigned scanType=cached?kScanTypeCached:0;
+    nw_wifi_status st{}; nw_wifi_status_get(&st);
+    const u8* ssid=nullptr; size_t ssidLength=0;
+    u32 mhz[1]={freq}; unsigned frequencies=!!freq;
+    {
+@START@
+}
+// Keep the generated result walk. Only the wire format and user copy are mocked.
+struct Request { size_t req_len; uint32_t *req_data; };
+void fill_result(uint32_t &out,const nw_bss_info &b,size_t) { out=b.freq_mhz; }
+int copy_out(Request rq,const uint32_t *value,size_t size) {
+    assert(!spins && !depth && size==rq.req_len);
+    *rq.req_data=*value; return 0;
+}
+int next_result(uint32_t &frequency) {
+    enum { kScanResult=11 };
+    Request rq{sizeof(frequency),&frequency};
+    struct { uint32_t res; } out{};
+    nw_wifi_status st{}; nw_wifi_status_get(&st);
+    switch (kScanResult) {
+@RESULT@
+    }
+}
+void cycle() {
+    assert(!gaokun_wifi_set_power(false,false));
+    assert(!gScanning && !gPower && start()==ENETDOWN && !waiting());
+    assert(!gaokun_wifi_set_power(true,false));
+    assert(gPower && !depth && !spins);
+}
+static unsigned where;
+static void (*hook)();
+extern "C" void host_interleave(int point) {
+    if (where != unsigned(point)) return;
+    assert(!spins && !depth); where=0;
+    hook();
+}
+static void preempt(unsigned point, void (*fn)()) {
+    assert(!where);
+    where=point; hook=fn;
+}
+static void restart() { cycle(); assert(!start(5180) && waiting() && queued()); }
+static void clean() {
+    assert(!where && !depth && !spins);
+    cycle(); nw_mainline_run();
+    assert(!waiting() && !queued() && !acked() && !gScanning);
+    ticks+=SHENG_WIFI_RESCAN_MS+100;
+    gAir={}; gLinkUpMs=1;
+}
+static void settle() { state(NW_STA_UP); gLinkUpMs=1; }
+constexpr unsigned n=128;
+unsigned stale,preempted,stolen,duplicate,lost,firstLost,timeoutLost,failedLost,ackLost,mark,aba,timerSteal,snap,mergeLost;
+static void power_reopen() {
+    for (unsigned elapsed : {1u,SHENG_WIFI_HELD_MS+1}) {
+        clean();
+        uint32_t shown=0;
+        assert(!start()); nw_mainline_run();
+        seed_cache(1,0,0); finish(0);
+        assert(!next_result(shown) && shown==2412 && next_result(shown)==EIO);
+        assert(!gaokun_wifi_set_power(false,false)); nw_mainline_run();
+        shown=0; ticks+=elapsed;
+        assert(start(0,true)==ENETDOWN && next_result(shown)==EIO);
+        assert(!gaokun_wifi_set_power(true,false)); nw_mainline_run();
+        const unsigned sent=sends, d=done, events=cacheEvents;
+        for (unsigned i=0;i<32;++i) {
+            assert(!start(0,true));
+            if (i==15) nw_mainline_run();
+        }
+        if (sends!=sent+1) std::fprintf(stderr,"power_reopen elapsed=%u opens=32 sends=%u\n",elapsed,sends-sent);
+        assert(waiting() && !queued() && sends==sent+1);
+        seed_cache(0,0,0); finish(0);
+        assert(!gScanning && next_result(shown)==EIO && !shown && done==d+1 && cacheEvents==events);
+        for (unsigned i=0;i<32;++i) assert(!start(0,true));
+        nw_mainline_run(); assert(waiting() && sends==sent+2);
+        seed_cache(2,SHENG_WIFI_HELD_MS+1,0); finish(0);
+        for (unsigned i=0;i<32;++i) {
+            assert(!gaokun_wifi_set_power(true,false)); // redundant ON must preserve the new snapshot
+            assert(!start(0,true) && !gScanning && !waiting());
+            assert(!next_result(shown) && shown==5180 && next_result(shown)==EIO);
+        }
+        assert(done==d+2 && cacheEvents==events+1 && sends==sent+2);
+        std::printf("power_reopen elapsed=%u opens=96 sends=2 done=2 cache_events=1 rows=2412/empty/5180\n",elapsed);
+    }
+    // A command failure has no new generation. Retry despite a young retained row.
+    cycle(); nw_mainline_run();
+    const unsigned sent=sends, events=cacheEvents, d=done;
+    assert(!start(0,true) && queued()); nw_mainline_run(); finish(1);
+    assert(!gScanning && done==d+1 && cacheEvents==events);
+    assert(!start(0,true) && queued()); nw_mainline_run();
+    seed_cache(1,0,0); finish(0);
+    uint32_t shown=0;
+    assert(!start(0,true) && !gScanning && !waiting());
+    assert(!next_result(shown) && shown==2412 && next_result(shown)==EIO);
+    assert(sends==sent+2 && done==d+2 && cacheEvents==events+1);
+    std::puts("power retry after command failure and redundant ON passed");
+}
+static void first_open() {
+    clean();
+    ticks+=2*SHENG_WIFI_HELD_MS;
+    const unsigned expired=SHENG_WIFI_HELD_MS+1;
+    uint32_t freq=0;
+    for(unsigned count : {0u,2u}) {
+        const unsigned d=done, sent=sends, events=cacheEvents;
+        seed_cache(count,expired,expired+1);
+        assert(next_result(freq)==EIO && cacheEvents==events);
+        assert(!start(0,true));
+        if (!waiting() || !queued()) std::fprintf(stderr,"first open: held=%u, visible=0, no scan queued\n",count);
+        assert(waiting() && queued());
+        assert(!start(0,true)); // repeated menu opens share the same air scan
+        nw_mainline_run();
+        assert(sends==sent+1 && waiting() && !queued());
+        // The transport-only snapshot is supplied just before SCAN_DONE.
+        seed_cache(2,expired,SHENG_WIFI_HELD_MS);
+        finish(0);
+        assert(!gScanning && !waiting() && done==d+1);
+        for(unsigned walk=0;walk<2;++walk) {
+            assert(!start(0,true) && !gScanning && !waiting());
+            assert(!next_result(freq) && freq==5180 && next_result(freq)==EIO);
+            assert(cacheEvents==events+1 && done==d+1 && sends==sent+1);
+        }
+    }
+    ++ticks; // last visible row has just expired
+    const unsigned d=done, events=cacheEvents;
+    assert(!start(0,true) && waiting()); nw_mainline_run(); finish(1);
+    assert(!gScanning && done==d+1 && next_result(freq)==EIO && cacheEvents==events);
+    assert(!start(0,true) && waiting()); nw_mainline_run();
+    seed_cache(0,0,0); finish(0);
+    assert(!gScanning && done==d+2 && next_result(freq)==EIO && cacheEvents==events);
+    // A genuine zero-result completion must not suppress a later refresh.
+    assert(!start(0,true) && queued()); nw_mainline_run();
+    seed_cache(1,0,0); finish(0);
+    assert(!next_result(freq) && freq==2412 && next_result(freq)==EIO);
+    assert(done==d+3 && cacheEvents==events+1);
+
+    // An expired cache must still respect the normal off-channel guard.
+    for (unsigned link : {NW_STA_AUTH,NW_STA_UP}) {
+        clean(); state(link); gLinkUpMs=ticks;
+        seed_cache(1,expired,0);
+        const unsigned calls=armed, sent=sends, before=done;
+        assert(!start(0,true) && !start(0,true));
+        assert(gScanning==kScanDeferred && armed==calls+1 && !waiting() && !queued());
+        ticks=timer.at; timer.fire();
+        assert(!gScanning && done==before+1 && sends==sent && next_result(freq)==EIO);
+        assert(cacheEvents==events+1);
+    }
+    std::puts("first_open: empty, expired, mixed, retry, zero-result, link guard passed");
+}
+static void cache_handover() {
+    // Admission loses the menu lock to a worker that just refreshed the cache.
+    clean();
+    const unsigned d=done, sent=sends, events=cacheEvents;
+    seed_cache(1,SHENG_WIFI_HELD_MS+1,0);
+    assert(!start()); nw_mainline_run();
+    assert(waiting() && !queued() && sends==sent+1);
+    preempt(1,[](){ seed_cache(1,0,0); finish(0); });
+    assert(!start(0,true) && !where && done==d+1);
+    const bool duplicateScan=waiting() || queued() || gScanning;
+    if (!duplicateScan) {
+        uint32_t freq=0;
+        assert(!next_result(freq) && freq==2412 && next_result(freq)==EIO);
+        assert(cacheEvents==events+1 && sends==sent+1);
+    }
+
+    // A row exactly on the age limit expires while the caller waits for gLock.
+    clean();
+    seed_cache(1,SHENG_WIFI_HELD_MS,0);
+    finish(0); // publish this discovery after the power cycle
+    assert(done==d+2);
+    preempt(1,[](){ ++ticks; });
+    assert(!start(0,true) && !where);
+    const bool missedScan=!waiting() || !queued() || gScanning!=kScanAir;
+    std::printf("cache_handover duplicate=%d missed=%d\n",duplicateScan,missedScan);
+    std::fflush(stdout);
+    assert(!duplicateScan && !missedScan);
+    nw_mainline_run(); finish(0);
+    assert(!waiting() && !gScanning && sends==sent+2 && done==d+3);
+}
+static void full_cache() {
+    clean();
+    seed_full_cache(SHENG_WIFI_HELD_MS);
+    finish(0); // the full snapshot belongs to the current power cycle
+    const unsigned sent=sends, d=done;
+    uint32_t freq=0;
+    assert(!start(0,true) && !waiting() && !gScanning);
+    assert(!next_result(freq) && freq==5180 && next_result(freq)==EIO);
+    ++ticks;
+    assert(!start(0,true) && waiting() && queued());
+    const uint64_t ticket=gAirTicket;
+    for (unsigned i=0;i<32;++i) {
+        if (i==16) nw_mainline_run();
+        assert(!start(0,true) && waiting() && gAirTicket==ticket);
+    }
+    assert(sends==sent+1 && !queued());
+    preempt(1,[](){ assert(!gaokun_wifi_set_power(false,false)); });
+    assert(start(0,true)==ENETDOWN && !where && !gScanning && !waiting());
+    nw_mainline_run();
+    assert(done==d && sends==sent+1 && !depth && !spins);
+    std::printf("full_cache rows=%d repeats=32 sends=1 power_off=ok\n",nw_wifi_bss_count());
+}
+static void valid(unsigned i) {
+    // A real request, merged aliases and invalid admission. No old ack to discard here.
+    clean();
+    const unsigned d=done, sent=sends;
+    assert(!start(5180));
+    for (unsigned j=0;j<=i%7;++j) assert(!start(5200) && start(1)==ENETDOWN);
+    assert(!nw_wifi_scan(nullptr,0)); // untagged discovery joining menu
+    nw_mainline_run();
+    duplicate+=sends!=sent+1;
+    assert(waiting() && !queued());
+    finish(0);
+    firstLost+=gScanning || waiting() || done!=d+1;
+    clean();
+    const unsigned a=done;
+    transport(0); assert(!start()); nw_mainline_run();
+    assert(waiting() && queued());
+    ticks+=12000; transport(1); nw_mainline_run();
+    timeoutLost+=waiting() || queued() || gScanning || done!=a+1;
+    clean();
+    const unsigned b=done;
+    assert(!start()); nw_mainline_run(); finish(1);
+    failedLost+=waiting() || gScanning || done!=b+1;
+    clean();
+    const unsigned c=done;
+    nw_wifi_disconnect(); assert(!start() && !waiting() && acked());
+    assert(!nw_wifi_scan(nullptr,0)); nw_mainline_run();
+    ackLost+=gScanning || done!=c+1;
+    clean();
+    const unsigned e=done;
+    assert(!nw_wifi_scan(nullptr,0)); nw_mainline_run(); finish(0);
+    mergeLost+=done!=e+1;
+    clean();
+    const unsigned f=done, m=sends;
+    assert(!nw_wifi_scan(nullptr,0) && !start(5180));
+    nw_mainline_run(); finish(0);
+    mergeLost+=gScanning || done!=f+1 || sends!=m+1;
+}
+static void cancelled(unsigned i) {
+    clean();
+    // The reported queued cancellation. Run the worker including real queue dispatch.
+    assert(!start());
+    if (i&1) nw_mainline_run();
+    restart(); assert(acked());
+    const unsigned d=done, s=sends;
+    assert(!gaokun_wifi_set_power(true,false));
+    for(unsigned j=0;j<i%5;++j) assert(!start(5200));
+    nw_mainline_run();
+    stale+=done!=d || !gScanning || !waiting();
+    assert(!queued() && !acked());
+    finish(i%3==0);
+    lost+=done!=d+1 || gScanning || waiting();
+    duplicate+=sends!=s+1;
+
+    // The old acknowledgement already left boundary_lock and is about to acquire gLock.
+    clean();
+    assert(!start(2412)); nw_mainline_run();
+    if (i%3==0) ticks+=12000;
+    else if (i%3==1) nw_wifi_disconnect();
+    else cycle();
+    const unsigned k=done;
+    preempt(1,restart); nw_mainline_run();
+    assert(!where && waiting() && queued());
+    preempted+=done!=k || !gScanning;
+    nw_mainline_run(); finish(0);
+    lost+=done!=k+1 || gScanning || waiting();
+
+    // OFF/ON and byte-identical request during send must survive memcmp retirement.
+    clean(); assert(!start(5180));
+    preempt(2,restart); nw_mainline_run();
+    aba+=!queued() || !waiting();
+    nw_mainline_run();
+    if(waiting()) finish(0);
+
+    // The worker can be preempted during a snapshot as well.
+    clean(); assert(!start()); nw_mainline_run();
+    const unsigned u=done;
+    preempt(3,restart); finish(0);
+    snap+=!waiting() || !gScanning || done!=u;
+    nw_mainline_run();
+    if(waiting()) finish(0);
+}
+static void mixed(unsigned i) {
+    // Air request B wins gLock as A's terminal event approaches gLock.
+    clean(); settle(); assert(!start(2412)); nw_mainline_run();
+    const unsigned old=done;
+    preempt(1,[](){assert(!start(5180) && waiting());});
+    finish(i&1);
+    stolen+=!gScanning || done!=old;
+    const unsigned sent=sends;
+    assert(!start(5200) && waiting() && start(1)==ENETDOWN);
+    uint32_t ch=5200;
+    mark+=!sheng_wifi_scan_on_air(&gAir,ShengWifiLinkUp,ticks-1,true,&ch,1,ticks);
+    nw_mainline_run(); finish(0);
+    lost+=done!=old+1 || waiting() || gScanning;
+    assert(!start(5180));
+    nw_mainline_run();
+    duplicate+=sends!=sent+1;
+    if(waiting()) finish(0); else { ticks=timer.at; timer.fire(); }
+
+    clean(); settle();
+    uint32_t warm=2412; sheng_wifi_air_mark(&gAir,&warm,1,ticks);
+    assert(!start(warm)); const auto oldCall=timer;
+    ticks=oldCall.at; cycle(); settle();
+    assert(!start(warm)); const auto current=timer;
+    const unsigned before=done;
+    oldCall.fire();
+    assert(gScanning && done==before);
+    for(unsigned j=0;j<=i%6;++j) {ticks+=17; assert(!start(warm) && !start(0,true));}
+    assert(timer.at==current.at && start(1)==ENETDOWN && gScanning);
+    assert(!start(5180) && waiting()); nw_mainline_run();
+    ticks=current.at; current.fire();
+    assert(done==before && gScanning);
+    unsigned a=armed;
+    assert(!start(warm));
+    if (armed!=a) { ticks=timer.at; timer.fire(); }
+    timerSteal+=!gScanning || done!=before;
+    finish(0);
+    lost+=done!=before+1 || gScanning || waiting();
+}
+int main() {
+    nw_wifi_events ev{}; ev.scan_done=on_scan_done;
+    nw_wifi_set_events(&ev); setup();
+    for(unsigned i=0;i<n;++i) { cancelled(i); valid(i); mixed(i); }
+    power_reopen();
+    first_open();
+    cache_handover();
+    full_cache();
+    clean();
+    std::printf("@NAME@ n=%u old_air_ack=%u dequeued=%u old_terminal=%u duplicate=%u lost_or_extra=%u first_lost=%u timeout=%u failure=%u busy_ack=%u false_mark=%u aba=%u cache_air=%u snapshot=%u discovery=%u\n",
+                n,stale,preempted,stolen,duplicate,lost,firstLost,timeoutLost,failedLost,ackLost,mark,aba,timerSteal,snap,mergeLost);
+    std::fflush(stdout);
+    @CHECK@
+}

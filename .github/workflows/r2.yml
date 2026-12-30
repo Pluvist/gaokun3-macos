@@ -1,0 +1,88 @@
+name: Gaokun3 R2
+run-name: R2 ${{ inputs.group }} (${{ github.run_number }})
+'on':
+  workflow_dispatch:
+    inputs:
+      group:
+        type: choice
+        required: true
+        default: all
+        options: [all, kernel, audio, checks]
+      envelope:
+        description: Commit with sealed compact inputs for the kernel job
+        type: string
+        required: false
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: R2 ${{ matrix.kind }}
+    if: github.repository == 'Pluvist/gaokun3-macos' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: macos-26
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(inputs.group == 'all' && '["kernel","audio","checks"]' || inputs.group == 'kernel' && '["kernel"]' || inputs.group == 'audio' && '["audio"]' || '["checks"]') }}
+    env:
+      KIND: ${{ matrix.kind }}
+      PYTHONDONTWRITEBYTECODE: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Verify Mac and pinned sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          df -h .
+          xcodebuild -version
+          python3.12 -m pip install --quiet cryptography mako pyyaml packaging jinja2
+          rev=$(python3.12 -B r2/source.py)
+          [[ "$rev" =~ ^[0-9a-f]{40}$ ]]
+          echo "REV=$rev" >> "$GITHUB_ENV"
+          echo "Driver $rev"
+      - name: Fetch sealed input
+        if: matrix.kind == 'kernel'
+        shell: bash
+        env:
+          INPUT_COMMIT: ${{ inputs.envelope }}
+        run: |
+          set -euo pipefail
+          [[ "$INPUT_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$INPUT_COMMIT"
+          git show "$INPUT_COMMIT:inputs.r2" > "$RUNNER_TEMP/inputs.bin"
+      - name: Check compact input hashes
+        if: matrix.kind == 'kernel'
+        env:
+          GK3_TRANSFER_KEY: ${{ secrets.GK3_TRANSFER_KEY }}
+        run: python3.12 upgrade/action_transport.py inputs "$REV" "$RUNNER_TEMP/inputs.bin" "$RUNNER_TEMP/bind"
+      - name: Build or test
+        id: compile
+        shell: bash
+        run: |
+          umask 077
+          bash r2/job.sh "$KIND" > "$RUNNER_TEMP/build.log" 2>&1
+      - name: Seal results and diagnostics
+        if: always() && (steps.compile.outcome == 'success' || steps.compile.outcome == 'failure')
+        id: seal
+        env:
+          GK3_TRANSFER_KEY: ${{ secrets.GK3_TRANSFER_KEY }}
+        run: |
+          df -h .
+          python3.12 upgrade/action_transport.py "$KIND" "$REV" "$RUNNER_TEMP/$KIND.r2" "/tmp/gk3-$GITHUB_RUN_ID" --log "$RUNNER_TEMP/build.log"
+      - name: Return sealed artifact
+        if: always() && steps.seal.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r2-${{ matrix.kind }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/${{ matrix.kind }}.r2
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

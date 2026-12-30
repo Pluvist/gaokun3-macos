@@ -1,0 +1,50 @@
+--- a/NativeAdrenoVm.cpp
++++ b/NativeAdrenoVm.cpp
+@@ -557,6 +557,7 @@
+      * submission (2026-10-25: about 7 MB and 1.2 ms a submission). Content an owner rewrites in place without a new import then reaches
+      * the GPU within about 50 ms; new content is cleaned when it is mapped. */
+     const unsigned mode=gkcache::stats.enabled();
++    gkcache::ReferenceSet cachedRefs(plan?plan->handles:nullptr,plan?plan->count:0);
+     uint64_t total=0,skip=0;
+     const bool mixed=mode==gkcache::scoped && coherentMapping(true) && gaokun_defer_surface_flush();
+     // Require an admitted manifest even for proven WC. Map/unmap, CPU
+@@ -583,13 +584,13 @@
+         }
+         if(mode && m.memory->imported()) {
+             total+=m.memory->bytes();
+-            const bool omit=plan && mappingIsolated(i) && gkcache::mayOmit(plan->handles,plan->count,m.handle,
++            const bool omit=plan && mappingIsolated(i) && gkcache::mayOmit(cachedRefs,m.handle,
+                 m.memory->bytes(),m.jobs,gkcache::stats.liveInputBytes,mixed);
+             if(mixed && m.memory->bytes()==gkcache::stats.liveInputBytes) {
+                 gkcache::stats.add(omit?gkcache::FullOmit:gkcache::FullKeep);
+                 if(m.jobs)gkcache::stats.add(gkcache::FullHeld);
+             }
+-            if(wc && mappingIsolated(i) && gkcache::skipFrame(gkcache::stats,m,plan->handles,plan->count,
++            if(wc && mappingIsolated(i) && gkcache::skipFrame(gkcache::stats,m,cachedRefs,
+                                           true,writeCombinedTrusted(),gaokun_wc_pages,known,this,
+                                           otherPins)) {
+                 __asm__ volatile("dsb sy":::"memory");
+@@ -617,6 +618,7 @@
+     if(coherentMapping(true))__atomic_thread_fence(__ATOMIC_SEQ_CST);
+     const bool wc=gkcache::stats.wcEnabled() && references && count &&
+         !gaokun_defer_surface_flush() && cacheScopedReady() && gkcache::singleClient(this);
++    gkcache::ReferenceSet cachedRefs(references,count);
+     uint64_t total=0,skip=0;
+     const unsigned mode=gkcache::stats.enabled();
+     for(size_t i=0;i<high_;++i) {
+@@ -625,13 +627,13 @@
+         if(coherentMapping(m.coherent) || importedUntouched(m.memory,m.permissions)) {__atomic_fetch_add(&native_adreno_coherent_skips[3],1u,__ATOMIC_RELAXED);continue;}
+         if(mode) {
+             total+=m.memory->bytes();
+-            if(wc && mappingIsolated(i) && gkcache::skipFrame(gkcache::stats,m,references,count,false,writeCombinedTrusted(),
++            if(wc && mappingIsolated(i) && gkcache::skipFrame(gkcache::stats,m,cachedRefs,false,writeCombinedTrusted(),
+                                           gaokun_wc_pages,known,this,otherPins)) {
+                 __asm__ volatile("dsb sy":::"memory");
+                 skip+=m.memory->bytes();
+                 continue;
+             }
+-            if(mode==gkcache::scoped && mappingIsolated(i) && gkcache::mayOmit(references,count,m.handle,m.memory->bytes(),m.jobs,
++            if(mode==gkcache::scoped && mappingIsolated(i) && gkcache::mayOmit(cachedRefs,m.handle,m.memory->bytes(),m.jobs,
+                     gkcache::stats.liveInputBytes,coherentMapping(true) && gaokun_defer_surface_flush())) {
+                 skip+=m.memory->bytes();
+                 continue;

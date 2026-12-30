@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// The scan enters through Apple80211 while blocked, or inside a busy RX pump.
+// A synthetic named BSS becomes available eight virtual ms after publication.
+#include "GaokunWifiBoot.h"
+extern "C" void advance_ms(unsigned);
+extern "C" unsigned published_scans();
+extern "C" unsigned published_disconnects();
+extern "C" uint64_t queued_ticket();
+enum { Cold, LinkLoss, PowerCycle, DuringDisconnect, RetryPublish };
+enum { SilentMSI, PollOnly, ContinuousRX };
+static struct {
+  int traffic;
+  unsigned passes, blocks, yields, retired, attempts, expected_disconnects;
+  bool disconnecting, retry;
+  uint64_t queued, sent, received, ticket;
+  bool active;
+} sim;
+static uint64_t nowMs() { return continuous_ms(); }
+static uint64_t nowNs() { return nowMs()*1000000ULL; }
+extern "C" int reject_publication(uint64_t ticket) {
+  assert(ticket && ticket==sim.ticket && ticket==gAirTicket && !sim.sent);
+  ++sim.attempts;
+  return sim.retry && sim.attempts==1;
+}
+static void send_menu_request() {
+  assert(!sim.queued && !nw_wifi_bss_count() && !gScanning);
+  sim.queued=nowMs();
+  // The observer stays installed if a disconnect only acknowledges the request.
+  if (!sim.retired) during_publish([] { assert(published_scans()==1); sim.sent=nowMs(); });
+  request_scan(true);
+  assert(gScanning==kScanAir && gAirTicket && completions==sim.retired);
+  assert(gAirTicket!=sim.ticket);
+  sim.ticket=gAirTicket;
+}
+static unsigned wait_ms;
+static int assert_wait_timeout(event_t p,int,unsigned ms,int) {
+  unlocked(); assert(p==&gMsiWake && ms && !depth && !at_wait);
+  wait_ms=ms; ++waits; return THREAD_WAITING;
+}
+static void thread_block(int) {
+  assert(gMsiWake==kMsiWaitArmed && sim.traffic!=ContinuousRX);
+  ++sim.blocks;
+  if (!sim.queued) {
+    assert(wait_ms==(sim.traffic==PollOnly ? 1u : gaokun_wifi_msi::kFallbackPollMs));
+    if (sim.traffic==SilentMSI) advance_ms(17);
+    const unsigned before=signals;
+    send_menu_request();
+    if (gMsiWake!=1) { fprintf(stderr,"scan slept through menu wake\n"); std::exit(71); }
+    if (signals!=before+1) {
+      fprintf(stderr,"wake latch set without waking blocked worker\n"); std::exit(75);
+    }
+  } else advance_ms(wait_ms);
+}
+extern "C" void worker_pump() {
+  if (!sim.active) return;
+  assert(++sim.passes<100);
+  const bool sweep=!gMsi.pollIrqMode(nowMs());
+  nw_wifi_irq_mode(!sweep);
+  gMsi.takePending();
+  // A disconnect can still own the UI slot even though the link is down.
+  // An acknowledgement with no scan generation must allow immediate retry.
+  if (sim.disconnecting && sim.passes==2 && published_disconnects()!=sim.expected_disconnects) {
+    fprintf(stderr,"scan displaced disconnect\n"); std::exit(74);
+  }
+  if (sim.disconnecting && sim.passes==2 && !sim.sent) {
+    assert(!published_scans() && !gScanning && completions==1 && !scan_generation());
+    assert(!nw_wifi_bss_count() && !changes);
+    check_worker_idle();
+    sim.queued=0; sim.retired=1;
+  }
+  if (sim.retry && sim.attempts==1 && !sim.sent) {
+    if (queued_ticket()!=sim.ticket || gAirTicket!=sim.ticket || completions || !gScanning) {
+      fprintf(stderr,"unpublished scan lost its ticket\n"); std::exit(76);
+    }
+    assert(!published_scans() && !scan_generation() && !nw_wifi_bss_count());
+  } else if (sim.queued && !sim.sent && (sim.traffic==ContinuousRX || sim.passes>2)) {
+    fprintf(stderr,"scan missed next worker pass\n"); std::exit(72);
+  }
+  if (sim.traffic==ContinuousRX) {
+    advance_ms(1);
+    nw_wifi_stats.frames+=64;
+    if (!sim.queued) send_menu_request();
+  }
+  if (sim.sent && nowMs()-sim.sent>=8 && (sweep || sim.traffic==ContinuousRX)) {
+    finish_air();
+    sim.received=nowMs();
+  }
+}
+
+// Platform and diagnostics have no side effects in the host replay.
+static lx_platform platform{};
+static nw_board board{};
+static int gClientLock, *gClient;
+static struct { unsigned peak,used,count,failures; } gMem;
+static constexpr unsigned kMsiSpi=141;
+struct OSString { static OSString *withCString(const char *) { return nullptr; } void release() {} };
+struct IOService {
+  static IOService *getPlatform() { return nullptr; }
+  void setProperty(const char *,OSString *) {}
+};
+void nw_wifi_set_platform(const lx_platform *) {}
+int nw_wifi_start(const lx_platform *,const nw_board *) { return 0; }
+void nw_wifi_buffer_pool_configure(size_t) {}
+void nw_wifi_buffer_stats_get(nw_buffer_stats *) {}
+static void nw_wifi_rx_state(char *,int) {}
+static int serviceStart() { return 0; }
+static bool gaokun_ath_healthy() { return !sim.received; }
+static void gaokun_ath_fail(int) { assert(false); }
+static bool PE_parse_boot_argn(const char *,unsigned *,size_t) { return false; }
+static int msiAttach() {
+  assert(gMsi.beginAttach() && gMsi.finishAttach(0));
+  if (sim.traffic!=PollOnly)
+    gMsi.handleIrq([]{return true;},[]{return 1u;},[](uint32_t){},[]{},[]{},[]{});
+  return 0;
+}
+static void msiQuiesce() { gMsi.beginQuiesce(); }
+static void IOLog(const char *,...) {}
+static bool sheng_ethernet_ifnet() { return true; }
+static bool gaokun_ath_bind(const uint8_t *) { return true; }
+static void publishAddress(const uint8_t *) {}
+static void sheng_wifi_net_start(const uint8_t *) {}
+static void gaokun_wifi_power_ready() {}
+static void IOLockLock(int) {}
+static void IOLockUnlock(int) {}
+static void gaokun_ath_report(unsigned,int,unsigned,unsigned,unsigned,unsigned,unsigned) {}
+static void thread_yield_to_preemption() { ++sim.yields; }
+static void run_board() {
+#include "GaokunAthRun.inc"
+}
+extern "C" int worker_case(int state,int traffic) {
+  nw_wifi_events ev{}; ev.scan_done=on_scan_done; ev.connect_done=complete;
+  ev.link_lost=lost; ev.link_update=update; nw_wifi_set_events(&ev);
+  if (state==LinkLoss || state==DuringDisconnect) {
+    start_x(); port_state(1); assert(gLinkUpMs);
+    sim.expected_disconnects=published_disconnects()+1;
+    save_loss(); deliver_loss(0); assert(!gLinkUpMs && down);
+    sim.disconnecting=state==DuringDisconnect;
+    if (!sim.disconnecting) run_worker(0);
+  } else if (state==PowerCycle) {
+    assert(!gaokun_wifi_set_power(false,false)); run_worker(0);
+    assert(!gaokun_wifi_set_power(true,false)); // ON still queued
+  }
+  if (gMsiWake) msiWait(1); // consume the setup signal, leaving the scan to wake the wait
+  nw_wifi_status st{}; nw_wifi_status_get(&st);
+  assert(st.state==NW_STA_IDLE && gPower && !gMsiWake && !published_scans());
+  sim.traffic=traffic; sim.retry=state==RetryPublish; sim.active=true; nw_wifi_stats.stage=4;
+  run_board();
+  assert(sim.queued && sim.sent && published_scans()==1 && sim.attempts==1u+sim.retry);
+  assert(published_disconnects()==sim.expected_disconnects);
+  const unsigned sweep=gaokun_wifi_msi::kFallbackPollMs;
+  const unsigned retryDelay=traffic==SilentMSI ? sweep-17 : 1;
+  assert(sim.sent-sim.queued==(sim.retry ? retryDelay : 0));
+  assert(sim.received-sim.sent==(traffic==SilentMSI ? (sim.retry ? sweep : sweep-17) : 8));
+  if (traffic==ContinuousRX) assert(!sim.blocks && sim.yields && nw_wifi_stats.frames==64*sim.passes);
+  else assert(sim.blocks && !nw_wifi_stats.frames);
+  check_worker_idle();
+  assert(!gScanning && completions==1+sim.retired && scan_generation()==1 && nw_wifi_bss_count()==1);
+  scan_result first{};
+  if (dispatch(kScanResult,&first,sizeof first) || first.bssid[5]!=99 ||
+      first.ssid_length!=1 || first.ssid[0]!='z') {
+    fprintf(stderr,"missing first BSS after worker completion\n"); return 73;
+  }
+  assert(dispatch(kScanResult,&first,sizeof first)==EIO && changes==1);
+  printf("worker state=%d traffic=%d passes=%u blocks=%u yields=%u retired=%u attempts=%u queue=%ums ready=%ums\n",
+         state,traffic,sim.passes,sim.blocks,sim.yields,sim.retired,sim.attempts,
+         unsigned(sim.sent-sim.queued),unsigned(sim.received-sim.queued));
+  return 0;
+}

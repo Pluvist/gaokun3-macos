@@ -1,0 +1,120 @@
+--- a/hx-algo.c
++++ b/hx-algo.c
+@@ -2272,4 +2272,65 @@
+ }
+ 
++/* First two samples of a possible turn, before the anchor is replaced. */
++static bool hx_turn_start(const struct hx_algo *algo, const struct hx_track *old,
++			  const struct hx_track *start)
++{
++	s64 dx = start->anchor_x - old->x;
++	s64 dy = start->anchor_y - old->y;
++
++	return start->signal_sum >= algo->debounce_strong &&
++	       (s64)start->vx * start->vx + (s64)start->vy * start->vy >
++	       (s64)algo->track_tap_radius * algo->track_tap_radius &&
++	       dx * dx + dy * dy <= algo->track_dist2_max &&
++	       dx * old->vx + dy * old->vy < 0 &&
++	       dx * start->vx + dy * start->vy > 0;
++}
++
++/*
++ * A drag reversing by one step can miss the velocity prediction by
++ * two. The first such sample starts an unreported, debouncing slot.
++ * Only rejoin it when that slot would otherwise produce a new DOWN.
++ * Two noisy scans can then disappear without changing the drag.
++ */
++static int hx_reversed_drag(const struct hx_algo *algo, const struct hx_track *start,
++			    const struct input_mt_pos *det, int det_cnt,
++			    const struct hx_match_candidate *match)
++{
++	const struct input_mt_pos *next = &det[match->det_idx];
++	int i, j, found = -1;
++
++	if (!algo->touch_active || algo->track_jump_dist2 || algo->track_smoothing ||
++	    !algo->debounce_strong || match->det_idx >= algo->contact_count ||
++	    algo->contacts[match->det_idx].signal_sum < algo->debounce_strong)
++		return -1;
++
++	for (i = 0; i < HIMAX_MAX_TOUCH; i++) {
++		const struct hx_track *old = &algo->tracks[i];
++		s64 dx, dy;
++
++		if (!old->active || old->palm || old->debounce || old->anchored ||
++		    old->missed != start->age || old->signal_sum < algo->debounce_strong)
++			continue;
++		/* A lifting drag can still exceed the strong-contact threshold. */
++		if ((s64)old->signal_sum * 100 < (s64)algo->track_tap_fall * old->sig_peak)
++			continue;
++		/* While debouncing, the anchor is still the first sample. */
++		dx = start->anchor_x - old->x;
++		dy = start->anchor_y - old->y;
++		if (!hx_turn_start(algo, old, start) ||
++		    dx * (next->x - start->x) + dy * (next->y - start->y) <= 0)
++			continue;
++
++		/* Never preempt an ordinary match or resolve an ambiguous turn. */
++		for (j = 0; j < det_cnt; j++)
++			if (hx_dist2_predicted(&det[j], old) <= algo->track_dist2_max)
++				return -1;
++		if (found >= 0)
++			return -1;
++		found = i;
++	}
++	return found;
++}
++
+ void hx_track_contacts(struct hx_algo *algo,
+ 		       struct input_mt_pos *det, int det_cnt)
+@@ -2277,4 +2338,5 @@
+ 	bool det_used[HIMAX_MAX_TOUCH]     = { false };
+ 	bool track_matched[HIMAX_MAX_TOUCH] = { false };
++	u16  contested = 0;      /* drags with competing reversal claims   */
+ 	u16  jump_released = 0;  /* bitmask: slots freed by jump detection */
+ 	u16  freed = 0;          /* bitmask: slots freed this frame         */
+@@ -2309,4 +2371,27 @@
+ 		if (!trk->active || trk->palm)
+ 			continue;
++
++		/*
++		 * Count plausible starts before greedy matching changes their
++		 * anchors. A single missing third sample must not hand the
++		 * old ID to the other start.
++		 */
++		if (trk->missed == 2 && !trk->debounce && !trk->anchored) {
++			bool claimed = false;
++
++			for (j = 0; j < HIMAX_MAX_TOUCH; j++) {
++				const struct hx_track *peer = &algo->tracks[j];
++
++				if (!peer->active || peer->palm || peer->missed ||
++				    peer->debounce != 1 || peer->age != 2 ||
++				    !hx_turn_start(algo, trk, peer))
++					continue;
++				if (claimed) {
++					contested |= 1u << i;
++					break;
++				}
++				claimed = true;
++			}
++		}
+ 
+ 		for (j = 0; j < det_cnt; j++) {
+@@ -2381,4 +2466,17 @@
+ 		}
+ 
++		if (trk->debounce == 1 && trk->age == 2 && !trk->missed) {
++			int old = hx_reversed_drag(algo, trk, det, det_cnt, m);
++
++			if (old >= 0 && !(contested & (1u << old))) {
++				/* Measure the new velocity over one interval. */
++				algo->tracks[old].x = trk->x;
++				algo->tracks[old].y = trk->y;
++				hx_reset_track(trk);
++				m->track_idx = old;
++				trk = &algo->tracks[old];
++			}
++		}
++
+ 		/* Update position: smooth or direct. */
+ 		trk->vx = det[m->det_idx].x - trk->x;

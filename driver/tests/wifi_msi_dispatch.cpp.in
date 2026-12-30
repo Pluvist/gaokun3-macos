@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// No device I/O. @...@ blocks are filled from the local pinned sources.
+#include "GaokunWifiBoot.h"
+#include "GaokunWifiMsi.h"
+#include <cassert>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+
+namespace {
+struct {
+    uint64_t now = 100, stop = 0, scanStart = 0;
+    unsigned scans = 0;
+    bool discover = false, failScan = false, failReport = false;
+} sim;
+uint64_t nowMs() { return sim.now; }
+uint64_t nowNs() { return nowMs() * 1000000; }
+bool running = true;
+bool gaokun_ath_healthy() { return running; }
+bool gaokun_ath_stopping() { return !running; }
+bool gaokun_ath_irq_link() { return true; }
+void halt() { assert(false); }
+
+using event_t = volatile uint32_t *;
+enum { THREAD_UNINT, NSEC_PER_MSEC, THREAD_WAITING, THREAD_AWAKENED, THREAD_CONTINUE_NULL };
+void thread_wakeup(event_t);
+int assert_wait_timeout(event_t, int, unsigned, int);
+void thread_block(int);
+int current_thread() { return 1; }
+void clear_wait(int, int) { assert(false); }
+struct IOMemoryMap;
+uint32_t fakeDbi[1024];
+void (*installed)(void *);
+unsigned masks;
+int armcpu_spi_attach(uint32_t, bool, void (*fn)(void *), void *, uint32_t *, uint64_t *) {
+    assert(!installed);
+    installed = fn;
+    return 0;
+}
+auto armcpu_spi_mask = +[](uint32_t, bool masked) { assert(masked); ++masks; return 0; };
+void nw_wifi_irq_mode(int);
+void nw_wifi_irq_pending(uint32_t);
+void nw_wifi_poll();
+@WORKER@
+
+using u64 = uint64_t;
+using irqreturn_t = int;
+using irq_handler_t = int (*)(int, void *);
+constexpr int IRQ_WAKE_THREAD = 2, LX_MAX_DEPTH = 8;
+constexpr unsigned base = @BASE@;
+struct lx_platform { void (*poll)(); };
+const lx_platform *lx_plat;
+struct Board { unsigned irq_base; };
+Board board{base};
+const Board *nw_board;
+int g_depth, g_nrunning;
+const void *g_running[10], *g_running_queue[10];
+uint64_t g_running_ticket[10];
+void where(int, const void *) {}
+uint64_t lx_now_ms() { return nowMs(); }
+@SHIM@
+@STUBS@
+
+unsigned blocks, signals, steps, hits[4], threaded, extras, wakeAtEnd;
+bool armed, signalled, between;
+unsigned timeoutMs;
+void thread_wakeup(event_t event) {
+    assert(event == &gMsiWake);
+    ++signals;
+    if (armed) signalled = true;
+}
+int assert_wait_timeout(event_t event, int, unsigned ms, int) {
+    assert(event == &gMsiWake && !armed && ms);
+    armed = true;
+    signalled = false;
+    timeoutMs = ms;
+    return THREAD_WAITING;
+}
+void fire(uint32_t bits) {
+    assert(installed);
+    // A RAM word stands in for the status window. Simulate W1C after the call.
+    fakeDbi[kMsiStatus0 / 4] = bits;
+    installed(nullptr);
+    fakeDbi[kMsiStatus0 / 4] = 0;
+}
+int handle(int irq, void *id) {
+    auto *slot = static_cast<unsigned *>(id);
+    assert(irq == int(slot == hits + 3 ? base + 31 : base));
+    ++*slot;
+    return slot == hits + 1 ? IRQ_WAKE_THREAD : 1;
+}
+int second(int irq, void *id) {
+    assert(irq == int(base) && id == hits + 1);
+    ++threaded;
+    return 1;
+}
+void thread_block(int) {
+    assert(armed);
+    const unsigned start = signals;
+    ++blocks;
+    switch (blocks) {
+    case 1:
+        assert(timeoutMs == 1);
+        fire(1); // establish live delivery before registering recipients
+        break;
+    case 2:
+        assert(timeoutMs == 50);
+        assert(!lx_request_irq(base, handle, nullptr, 0, "mhi", hits));
+        assert(!lx_request_irq(base, handle, second, 0, "bhi", hits + 1));
+        assert(!lx_request_irq(base, handle, nullptr, 0, "ce", hits + 2));
+        assert(!lx_request_irq(base + 31, handle, nullptr, 0, "dp", hits + 3));
+        lx_disable_irq(base);
+        lx_disable_irq(base);
+        sim.now = 101;
+        for (unsigned i = 0; i < 4096; ++i) fire(0x80000001u);
+        between = true;
+        break;
+    case 3:
+        assert(timeoutMs == 49);
+        assert(hits[0] == 1 && hits[1] == 1 && threaded == 1);
+        assert(hits[2] == 1 && hits[3] == 1);
+        sim.now = 102;
+        fire(1); // after the drain, the same bit must wake again
+        break;
+    case 4:
+        assert(timeoutMs == 48);
+        assert(hits[0] == 2 && hits[1] == 2 && threaded == 2);
+        assert(hits[2] == 2 && hits[3] == 1);
+        sim.now = 351; // worker paused past several fallback deadlines
+        for (unsigned i = 0; i < 4096; ++i) fire(0x80000001u);
+        break;
+    case 5:
+        assert(timeoutMs == 50 && gMsi.snapshot().fallbackPolls == 1);
+        assert(hits[0] == 3 && hits[1] == 3 && threaded == 3);
+        assert(hits[2] == 3 && hits[3] == 2);
+        assert(gMsiWake == kMsiWaitArmed && !gMsi.takePending());
+        wakeAtEnd = signals;
+        running = false;
+        armed = false;
+        return;
+    default: assert(false);
+    }
+    assert(signalled && signals == start + 1);
+    armed = false;
+}
+
+// Empty control/TX queues. Inject a late burst after msiWait consumed the
+// signal, but before the next lx_pump has drained the controller.
+void (*inspectDelivery)();
+void nw_wifi_control_poll() {
+    if (inspectDelivery) inspectDelivery();
+    if (!between) return;
+    between = false;
+    assert(!gMsiWake && blocks == 2);
+    for (unsigned i = 0; i < 512; ++i) fire(1);
+}
+void nw_mainline_poll() {}
+void nw_mainline_run() {
+    assert(++steps <= 10);
+    if (blocks != 2) return;
+    assert(hits[2] == 1 && hits[3] == 1);
+    if (steps == 3 || steps == 4) {
+        assert(hits[0] == 0 && hits[1] == 0 && threaded == 0);
+        assert(lx_next_wait_ms(1000) == 1000); // held bits must not spin
+        lx_enable_irq(base);
+        assert(lx_next_wait_ms(1000) == (steps == 3 ? 1000u : 0u));
+    } else {
+        assert(hits[0] == 1);
+        assert(hits[1] == 1 && threaded == 1);
+        if (steps > 5) ++extras;
+    }
+}
+int nw_mainline_pending() { return steps == 3; } // one busy pass between enables
+int nw_wifi_control_pending() { return 0; }
+void wmi_stuck() {}
+bool g_hw;
+void receive_report() { assert(false); }
+void nw_wifi_link_state(char *, size_t) { assert(false); }
+@MODULE@
+void run() {
+#include "GaokunAthRun.inc"
+}
+} // namespace
+
+// A different vector proves MSI after this tick's polling sweep. The
+// synthetic completion has no edge of its own until after the handoff.
+static void coldHandoff() {
+    installed = nullptr;
+    running = true;
+    gMsi = {};
+    gMsiWake = 0;
+    sim.now = 500;
+    assert(!msiAttach());
+    struct Event { bool ready; unsigned visits, done; } ev{};
+    auto handler = +[](int irq, void *id) {
+        auto &e = *static_cast<Event *>(id);
+        assert(irq == int(base + 1));
+        ++e.visits;
+        if (!e.ready) return 0;
+        e.ready = false;
+        ++e.done;
+        return 1;
+    };
+    assert(!lx_request_irq(base + 1, handler, nullptr, 0, "mhi", &ev));
+    assert(lx_pump() && ev.visits == 1 && !ev.done && !gMsi.live());
+    assert(nw_wifi_wait_ms(1000) == 1);
+    ev.ready = true;
+    fire(1);
+    msiWait(1);
+    lx_pump();
+    assert(gMsi.live() && gMsi.snapshot().bits == 1);
+    nw_wifi_irq_mode(1); // same idle decision as the registered worker
+    const unsigned budget = gMsi.waitBudget(nowMs(), nw_wifi_wait_ms(1000));
+    assert(budget == 50);
+    if (!ev.done) { sim.now += budget; lx_pump(); }
+    std::printf("cold completion lag=%u ms visits=%u done=%u\n", unsigned(sim.now - 500), ev.visits, ev.done);
+    std::fflush(stdout);
+    assert(sim.now == 500 && ev.visits == 2 && ev.done == 1 && "cold completion delayed");
+    // A late edge may revisit the empty handler, never replay the event.
+    fire(2);
+    msiWait(1);
+    assert(lx_pump() && ev.visits == 3 && ev.done == 1);
+    fire(1);
+    msiWait(1);
+    assert(!lx_pump() && ev.visits == 3); // targeted dispatch once live
+    ev.ready = true;
+    sim.now = 549;
+    assert(!lx_pump() && ev.done == 1);
+    sim.now = 550;
+    assert(lx_pump() && ev.visits == 4 && ev.done == 2);
+    assert(gMsi.snapshot().fallbackPolls == 1);
+    lx_free_irq(base + 1, &ev);
+    msiQuiesce();
+}
+
+// Fill all 64 dispatcher slots. Observe the real platform poll after the
+// vector was forwarded but before lx_pump applies the requested sweep.
+static void fullTable() {
+    installed = nullptr;
+    running = true;
+    gMsi = {};
+    gMsiWake = 0;
+    sim.now = 600;
+    assert(!msiAttach());
+    struct Slot { unsigned bit, visits; } slots[64]{};
+    auto handler = +[](int irq, void *id) {
+        auto &slot = *static_cast<Slot *>(id);
+        assert(irq == int(base + slot.bit));
+        ++slot.visits;
+        return 1;
+    };
+    for (unsigned i = 0; i < 64; ++i) {
+        slots[i].bit = i % 32;
+        assert(!lx_request_irq(base + slots[i].bit, handler, nullptr, 0,
+                               i < 32 ? "mhi" : "ce", slots + i));
+    }
+    assert(lx_request_irq(base, handler, nullptr, 0, "ce", slots) == -ENOMEM);
+    assert(lx_pump() && !gMsi.live());
+    for (auto &slot : slots) assert(slot.visits == 1);
+    lx_disable_irq(base + 31);
+    lx_disable_irq(base + 31);
+    inspectDelivery = +[] {
+        unsigned count = 0;
+        for (auto &entry : g_irq) count += !!entry.pending;
+        std::printf("cold vector recipients=%u/64 before sweep\n", count);
+        std::fflush(stdout);
+        assert(count == 2 && g_irq[0].pending && g_irq[32].pending && "vector became broadcast");
+        inspectDelivery = nullptr;
+    };
+    fire(1);
+    msiWait(1);
+    assert(lx_pump() && !inspectDelivery && gMsi.snapshot().bits == 1);
+    for (unsigned i = 0; i < 64; ++i) assert(slots[i].visits == (i == 31 ? 1u : 2u));
+    assert(g_irq[31].pending && !lx_pump() && nw_wifi_wait_ms(1000) == 1000);
+    // All bits while the strict high vector is still held. Only its CE
+    // peer runs. The held bits must collapse to one callback on re-enable.
+    fire(UINT32_MAX);
+    msiWait(1);
+    assert(lx_pump() && gMsi.snapshot().bits == UINT32_MAX);
+    for (unsigned i = 0; i < 64; ++i) assert(slots[i].visits == (i == 31 ? 1u : 3u));
+    lx_enable_irq(base + 31);
+    assert(nw_wifi_wait_ms(1000) == 1000 && !lx_pump());
+    lx_enable_irq(base + 31);
+    assert(!nw_wifi_wait_ms(1000) && lx_pump() && !lx_pump());
+    assert(!gMsi.snapshot().fallbackPolls);
+    // Reach the empty-storm threshold, then cross it. A polling fallback
+    // must not inherit the handoff flag or keep re-running a quiet table.
+    const auto before = masks;
+    gMsi.empty = gaokun_wifi_msi::kEmptyStormLimit - 1;
+    fire(0);
+    assert(gMsi.live() && masks == before);
+    fire(0);
+    assert(!gMsi.live() && masks == before + 1);
+    msiWait(1);
+    assert(!lx_pump() && nw_wifi_wait_ms(1000) == 1);
+    ++sim.now;
+    assert(lx_pump() && !lx_pump() && nw_wifi_wait_ms(1000) == 1);
+    for (unsigned i = 0; i < 64; ++i) {
+        assert(slots[i].visits == (i == 31 ? 3u : 4u));
+        lx_free_irq(base + slots[i].bit, slots + i);
+    }
+    msiQuiesce();
+    std::puts("PASS full table: 32 vectors, held MHI, shared CE, no extra sweep");
+}
+
+int main() {
+    gMsiDbi.va = fakeDbi;
+    nw_board = &board;
+    nw_wifi_stats.stage = 4;
+    run();
+    assert(blocks == 5 && !between && masks == 1);
+    assert(gMsi.snapshot().state == gaokun_wifi_msi::Quiesced);
+    assert(gMsi.snapshot().count == 8706 && gMsi.snapshot().bits == 0x80000001u);
+    assert(signals == wakeAtEnd + 1); // teardown wake outside the measured interval
+    fire(1);
+    msiQuiesce();
+    assert(masks == 1 && signals == wakeAtEnd + 1 && !gMsi.takePending());
+    for (unsigned i = 0; i < 4; ++i) {
+        lx_free_irq(i == 3 ? base + 31 : base, hits + i);
+        assert(!g_irq[i].used);
+    }
+    std::printf("irq=%u wakes=%u extra=%u steps=%u handlers=%u,%u,%u,%u threaded=%u fallback=%u\n",
+                gMsi.snapshot().count, wakeAtEnd, extras, steps, hits[0], hits[1], hits[2],
+                hits[3], threaded, gMsi.snapshot().fallbackPolls);
+    coldHandoff();
+    fullTable();
+}

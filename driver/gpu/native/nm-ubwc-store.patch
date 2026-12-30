@@ -1,0 +1,34 @@
+--- a/rust/metal-plan/src/batch_builder.rs
++++ b/rust/metal-plan/src/batch_builder.rs
+@@ -4748,4 +4748,5 @@
+                     let mut pay_len = 0u32;
+                     att_relocs.clear();
++                    gmem_checks.clear();
+                     let mut vis_buf_va = 0u64;
+                     let mut vis_buf_size = 0u64;
+@@ -4764,5 +4765,4 @@
+                             ..NmRenderPassBeginPayload::default()
+                         };
+-                        gmem_checks.clear();
+                         resolve_descs.clear();
+                         resolve_atts.clear();
+@@ -6378,4 +6378,19 @@
+                         inline_args: [u64::from(pass_id), 0, 0, 0, 0],
+                     });
++                    // A view read in this pass can consume the root's pending
++                    // color write before the draw stores the next mip. Record
++                    // the store at pass end for subsequent aliased reads.
++                    if self.chip_id == native_metal_schema::ADRENO690_CHIP_ID {
++                        for color in gmem_checks.iter() {
++                            if color.is_color && color.needs_store && color.explicit_ubwc.is_some() {
++                                hazards.push_access_only_view(
++                                    registry,
++                                    color.desc.token,
++                                    stage_mask::COLOR_OUTPUT,
++                                    ACCESS_WRITE,
++                                );
++                            }
++                        }
++                    }
+                     cur_pass_id = 0;
+                     cur_pass_unsplittable = false;

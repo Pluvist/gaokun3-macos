@@ -1,0 +1,33 @@
+--- a/hx-algo.c
++++ b/hx-algo.c
+@@ -2374,6 +2374,30 @@
+ 		    dx * (next->x - start->x) + dy * (next->y - start->y) <= 0)
+ 			continue;
+ 
++		/* A new contact may land behind a drag then travel forward.
++		 * Require both projections to clear the tap radius. Keep a
++		 * smooth curl if the change in acceleration fits the smaller
++		 * acceleration or the jitter radius.
++		 */
++		s64 back = -dx * old->vx - dy * old->vy;
++		s64 ahead = (s64)(next->x - start->anchor_x) * old->vx +
++			    (s64)(next->y - start->anchor_y) * old->vy;
++		s64 d = min(back, ahead);
++		s64 speed2 = (s64)old->vx * old->vx + (s64)old->vy * old->vy;
++		s64 r2 = (s64)algo->track_tap_radius * algo->track_tap_radius;
++
++		if (d > 0 && d * d > speed2 * r2) {
++			s64 ax = start->vx - dx, ay = start->vy - dy;
++			s64 bx = next->x - start->x - start->vx;
++			s64 by = next->y - start->y - start->vy;
++
++			dx = bx - ax;
++			dy = by - ay;
++			if (dx * dx + dy * dy >
++			    max(r2, min(ax * ax + ay * ay, bx * bx + by * by)))
++				return -1;
++		}
++
+ 		/* Never preempt an ordinary match or resolve an ambiguous turn. */
+ 		for (j = 0; j < det_cnt; j++)
+ 			if (hx_dist2_predicted(&det[j], old) <= algo->track_dist2_max)

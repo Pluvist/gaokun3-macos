@@ -1,0 +1,2 @@
+# Keep diffs consumable by the source generator, including their context lines.
+*.patch text eol=lf -whitespace

@@ -1,0 +1,590 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Host stand-ins for the supplicant's manual-scan queue, allocator and RPC.
+// The frequency extractor, sheng_scan, wire codec and cfg80211 scan are real.
+#define os_calloc calloc
+#define os_free free
+#define os_memset memset
+#define os_memcpy memcpy
+#define WPA_GET_LE32 get_unaligned_le32
+#define WPA_PUT_LE32(p,v) put_unaligned_le32(v,p)
+#define WPAS_MAX_SCAN_SSIDS 1
+#define SSID_MAX_LEN 32
+enum { MANUAL_SCAN_REQ=1 };
+struct sheng_driver { struct { unsigned max_scan_ssids; } capability; unsigned join_frequency; void *client; };
+struct wpa_driver_scan_params {
+  unsigned num_ssids;
+  struct { size_t ssid_len; u8 ssid[32]; } ssids[1];
+  int *freqs;
+  bool mac_addr_rand, p2p_probe;
+  const u8 *extra_ies;
+  size_t extra_ies_len;
+};
+static int sheng_begin(struct sheng_driver *d,struct nw_control_builder *b,u8 *bytes,size_t n,unsigned op) {
+  assert(d && (op==NW_CONTROL_SCAN || op==NW_CONTROL_GET_BSS));
+  return nw_control_begin(b,bytes,n,NW_CONTROL_REQUEST,op,1,owner,generation,0);
+}
+static int sheng_invalid(struct nw_control_builder *b) { (void)b; return -1; }
+static int sheng_rpc(struct sheng_driver *d,struct nw_control_builder *b,struct nw_control_view *reply) {
+  struct nw_control_view v;
+  assert(d && reply && !nw_control_decode(b->bytes,b->length,&v));
+  assert(v.header.operation==NW_CONTROL_SCAN);
+  return scan(&rd,&v);
+}
+@SHENG_SCAN@
+static void start_scoped_scan(int scenario) {
+  struct nw_control_view view;
+  assert(!nw_control_decode(scan_bytes,scan_size,&view));
+  assert(view.header.operation==NW_CONTROL_SCAN_REQUEST && !nw_control_get(&view,NW_CONTROL_ATTR_SSID,NULL));
+  const struct nw_control_view *event=&view;
+  struct { int scan_req; int *manual_scan_freqs; } queue={MANUAL_SCAN_REQ,NULL}, *supplicant=&queue;
+  int result=0;
+@FREQUENCIES@
+  const unsigned n=scenario==8 ? 2 : 1;
+  int *list=queue.manual_scan_freqs;
+  if (!list || list[0]!=5180 || (n==2 && list[1]!=2412) || list[n]) {
+    fprintf(stderr,"missing or incorrect scan frequencies\n");
+    free(list);
+    exit(41);
+  }
+  struct sheng_driver driver={.capability.max_scan_ssids=1};
+  struct wpa_driver_scan_params params={.num_ssids=1,.freqs=list};
+  assert(!sheng_scan(&driver,&params));
+  free(list);
+  assert(rd.scan_req && rd.scan_req->req.n_channels==n && rd.scan_req->req.scan_start==ticks);
+  assert(rd.scan_req->req.n_ssids==1 && !rd.scan_req->req.ssids[0].ssid_len);
+  assert(rd.scan_req->req.channels[0]==channel+1 && (n==1 || rd.scan_req->req.channels[1]==channel));
+}
+
+// Model the synchronous RPC transport and wpa allocation API only. The
+// indexed dump, its wire attributes and the sheng result parser are real.
+#define os_zalloc(n) calloc(1,n)
+#define os_realloc_array(p,n,size) realloc(p,(n)*(size))
+enum { WPA_SCAN_LEVEL_DBM=1, WPA_SCAN_NOISE_INVALID=2 };
+struct wpa_scan_res {
+  u8 bssid[ETH_ALEN];
+  int freq,level;
+  unsigned flags,caps,beacon_int,age;
+  size_t ie_len;
+};
+struct wpa_scan_results { struct wpa_scan_res **res; size_t num; };
+static void wpa_scan_results_free(struct wpa_scan_results *list) {
+  for (size_t i=0;i<list->num;++i) free(list->res[i]);
+  free(list->res); free(list);
+}
+static int nw_control_client_has_events(void *client) { assert(client==&rd); return 0; }
+static int nw_control_client_failed(void *client) { assert(client==&rd); return 0; }
+static void sheng_schedule(struct sheng_driver *driver) { (void)driver; abort(); }
+static void eloop_terminate(void) { abort(); }
+static void (*before_second_bss)(void);
+static int nw_control_client_exchange(void *client,struct nw_control_builder *request,
+                                      struct nw_control_view *reply,int timeout) {
+  static u8 bytes[8192];
+  struct nw_control_builder b;
+  struct nw_control_view v;
+  assert(client==&rd && timeout==3000 && !nw_control_decode(request->bytes,request->length,&v));
+  assert(v.header.operation==NW_CONTROL_GET_BSS && v.header.session==owner && v.header.generation==generation);
+  assert(!nw_control_begin(&b,bytes,sizeof bytes,NW_CONTROL_REPLY,NW_CONTROL_GET_BSS,1,owner,generation,0));
+  u32 index;
+  assert(!nw_control_get_u32(&v,NW_CONTROL_ATTR_BSS_INDEX,&index));
+  if (index==1) interleave(&before_second_bss);
+  int rc=get_bss(&rd,&v,&b);
+  if (!rc) assert(!nw_control_decode(bytes,b.length,reply));
+  return rc;
+}
+@RESULT_FIELDS@
+@SHENG_RESULTS@
+static void helper_rows(unsigned first,unsigned count) {
+  struct sheng_driver driver={.client=&rd};
+  struct wpa_scan_results *list=sheng_scan_results(&driver);
+  assert(list && list->num==count && !snapshot);
+  for (unsigned i=0;i<count;++i) {
+    const struct wpa_scan_res *row=list->res[i];
+    if (row->bssid[5]!=first+i) {
+      fprintf(stderr,"helper row %u expected %u got %u\n",i,first+i,(unsigned)row->bssid[5]);
+      exit(51);
+    }
+    assert(row->bssid[0]==2 && row->level==-47 && row->freq==5180);
+    assert(row->ie_len==3 && !memcmp(row+1,(u8[]){0,1,(u8)('A'+first+i)},3));
+  }
+  wpa_scan_results_free(list);
+}
+static void helper_dump(unsigned id) { helper_rows(id,id ? 1 : 0); }
+
+// One process per scenario. The cfg80211 list only appears after scan submission.
+void cold_begin(int scenario);
+void cold_end(int scenario);
+void reopen_pending(unsigned done);
+void check_menu(unsigned done,unsigned updates,unsigned id,bool pending);
+void next_scan(bool cached);
+// Submit before starting the synchronous dump. The helper cannot start
+// a second manual scan while it is still reading responses to the first.
+static void submit_wildcard(void) {
+  struct sheng_driver driver={.capability.max_scan_ssids=1};
+  struct wpa_driver_scan_params params={.num_ssids=1};
+  assert(scan_waiting && !ui.operation && !rd.scan_req);
+  assert(!sheng_scan(&driver,&params) && rd.scan_req && rd.scan_req->req.n_channels);
+}
+static void complete_wildcard(void) {
+  // A cfg80211 request can outlive the menu ticket. Construct the event
+  // only when the AP list is ready, even if the UI has already timed out.
+  assert(rd.scan_req);
+  struct sk_buff *msg=nl80211_build_scan_msg(&rd,&wd,false);
+  assert(msg);
+  free(rd.scan_req); rd.scan_req=NULL;
+  nl80211_send_scan_msg(&rd,msg);
+}
+static int late_scan(bool queued,bool retry_timeout) {
+  struct cfg80211_bss_ies ies={.len=3,.data={0,1,'B'}};
+  struct cfg80211_internal_bss ap={0};
+  ap.pub.ies=&ies; ap.pub.channel=channel+1; ap.pub.signal=-4700; ap.pub.bssid[0]=2;
+  ap.pub.bssid[5]=1;
+  ticks=3000;
+  cold_begin(0); submit_wildcard();
+  run_worker(11999);
+  u64 first=scan_waiting;
+  assert(first && scans==1 && status.state==NW_STA_SCANNING);
+  reopen_pending(0);
+  assert(scan_waiting==first && !ui.operation && scans==1);
+  run_worker(1); // The merged request must not silently extend the first deadline.
+  assert(!scan_waiting && !wire_done && status.state==NW_STA_IDLE && rd.scan_req);
+  check_menu(1,0,0,false);
+  run_worker(4000);
+  if (queued) next_scan(true);
+  ap.ts=(unsigned long)ticks; rd.bss_list=&ap;
+  complete_wildcard();
+  assert(wire_done==1 && wire_generation==generation);
+  helper_dump(1);
+  if (queued) {
+    // The old success can reach the helper, but cannot retire the queued ticket.
+    assert(scan_waiting && scan_waiting!=first && ui.operation==NW_CONTROL_SCAN_REQUEST);
+    check_menu(1,0,0,true);
+    run_worker(0);
+    assert(!ui.operation && scans==2);
+    if (retry_timeout) {
+      run_worker(12000);
+      check_worker_idle();
+      assert(!bss_count && !nw_wifi_stats.scans && wire_done==1 && status.state==NW_STA_IDLE);
+      helper_dump(1);
+      check_menu(2,0,0,false);
+      next_scan(true); run_worker(0);
+      assert(scans==3 && scan_waiting);
+    }
+    submit_wildcard();
+    ap.ts=(unsigned long)ticks;
+    ap.pub.bssid[5]=2; ies.data[2]='C';
+    complete_wildcard(); helper_dump(2);
+  }
+  unsigned id=queued ? 2 : 1;
+  check_worker_idle();
+  assert(nw_wifi_stats.scans==1 && bss_count==1 && wire_done==id);
+  const unsigned done=2+retry_timeout;
+  check_menu(done,1,id,false);
+  // A successful empty replacement retires the old AP in both consumers.
+  next_scan(false); run_worker(0); submit_wildcard();
+  rd.bss_list=NULL; complete_wildcard(); helper_dump(0);
+  assert(!bss_count && nw_wifi_stats.scans==2);
+  check_menu(done+1,1,0,false);
+  next_scan(true); run_worker(0); submit_wildcard();
+  rd.bss_list=&ap; complete_wildcard(); helper_dump(id);
+  check_menu(done+2,2,id,false);
+  check_worker_idle();
+  assert(scans==id+2+retry_timeout && wire_done==id+2 && !joins && !powers && status.state==NW_STA_IDLE);
+  rd.bss_list=NULL;
+  printf("late queued=%d retry_timeout=%d first_helper=1 first_menu=%d restored=%u scans=%u done=%u updates=2\n",
+         queued,retry_timeout,!queued,id,scans,done+2);
+  return 0;
+}
+// GET_BSS(0) froze both old rows. While the helper requests index 1,
+// complete a new scan and reopen the menu. Keep the same number of APs
+// so a count-only test would miss a mixed-generation dump.
+void check_replacement(void);
+static void replace_both(void) {
+  assert(snapshot && snapshot->next && !snapshot->next->next);
+  assert(rd.scan_req && scans==2 && wire_done==1);
+  for (struct cfg80211_internal_bss *ap=rd.bss_list;ap;ap=ap->next) {
+    ++ap->ts; ap->pub.bssid[5]+=2; ap->pub.ies->data[2]+=2;
+  }
+  complete_wildcard();
+  check_replacement();
+}
+static int overlapping_dump(void) {
+  struct cfg80211_internal_bss ap[2]={0};
+  struct cfg80211_bss_ies ie[2]={0};
+  ticks=3000;
+  cold_begin(0); submit_wildcard();
+  for (unsigned i=0;i<2;++i) {
+    ap[i].pub.channel=channel+1; ap[i].ts=(unsigned long)(ticks-i);
+    ap[i].pub.bssid[0]=2; ap[i].pub.bssid[5]=(u8)(i+1);
+    ap[i].pub.signal=-4700; ap[i].pub.ies=ie+i;
+    ie[i].len=3; ie[i].data[1]=1; ie[i].data[2]=(u8)('B'+i);
+  }
+  ap[0].next=ap+1; rd.bss_list=ap;
+  complete_wildcard();
+  assert(bss_count==2 && nw_wifi_stats.scans==1);
+  next_scan(false); run_worker(1); submit_wildcard();
+  before_second_bss=replace_both;
+  helper_rows(1,2);
+  assert(!before_second_bss && scans==2 && wire_done==2 && nw_wifi_stats.scans==2);
+  helper_rows(3,2);
+  check_worker_idle();
+  rd.bss_list=NULL;
+  puts("overlap helper=1,2 reopened_menu=3,4 next_helper=3,4");
+  return 0;
+}
+// At 60 s the last named BSS expires one tick before the hidden BSS.
+// Reopening the idle menu must get another chance to discover a name.
+void check_named_cache(unsigned stage);
+void check_moved_cache(void);
+void check_discovery_cache(void);
+static int named_cache(void) {
+  struct cfg80211_internal_bss ap[2]={0};
+  struct cfg80211_bss_ies ie[2]={0};
+  ticks=3000;
+  cold_begin(0); submit_wildcard();
+  for (unsigned i=0;i<2;++i) {
+    ap[i].ts=(unsigned long)(ticks-i);
+    ap[i].pub.ies=ie+i; ap[i].pub.channel=channel+i;
+    ap[i].pub.bssid[0]=2; ap[i].pub.bssid[5]=(u8)(i+1);
+    ap[i].pub.signal=i ? -9600 : -3900;
+    ie[i].len=i ? 5 : 2; ie[i].data[1]=i ? 3 : 0;
+    if (i) memcpy(ie[i].data+2,"A\0B",3);
+  }
+  ap[0].next=ap+1; rd.bss_list=ap;
+  complete_wildcard();
+  run_worker(59999); check_named_cache(0);
+  assert(scans==1 && !scan_waiting);
+  run_worker(1); check_named_cache(1);
+  run_worker(0);
+  assert(scans==2 && scan_waiting && !ui.operation);
+  submit_wildcard();
+  // Same name, distinct radios. Equal stamps preserve cfg80211 list order.
+  ap[0].ts=ap[1].ts=(unsigned long)ticks;
+  ie[0]=ie[1];
+  ap[0].pub.signal=-9900; ap[1].pub.signal=-4200;
+  complete_wildcard(); check_named_cache(2);
+  check_worker_idle();
+  assert(scans==2 && wire_done==2 && !joins && !powers && bss_count==2);
+  // Change only the synthetic BSS records, leaving the request channel list intact.
+  next_scan(false); run_worker(1); submit_wildcard();
+  struct ieee80211_channel moved[]={{2437,0},{5220,0}};
+  for (unsigned i=0;i<2;++i) {
+    ap[i].pub.channel=moved+i;
+    ap[i].ts=(unsigned long)ticks;
+  }
+  complete_wildcard(); check_moved_cache();
+  check_worker_idle();
+  assert(scans==3 && wire_done==3 && !joins && !powers && bss_count==2);
+  // Unsolicited discovery is a new snapshot even without a menu ticket.
+  // Only the second BSSID is still eligible (60000 vs 60001 ms old).
+  ++ap[1].ts;
+  nl80211_send_scan_msg(&rd,nl80211_build_scan_msg(&rd,&wd,false));
+  check_discovery_cache();
+  check_worker_idle();
+  assert(scans==3 && wire_done==4 && !joins && !powers && bss_count==2);
+  rd.bss_list=NULL;
+  puts("named_cache: fresh weak name at 60000, hidden-only retry at 60001, both radios returned");
+  return 0;
+}
+// A cache read after each completed wildcard scan must not start an
+// endless series of air scans. The hidden beacon predates this snapshot.
+bool reopen_hidden(unsigned done);
+static int hidden_reopen(void) {
+  struct cfg80211_bss_ies ie={.len=2,.data={0,0}};
+  struct cfg80211_internal_bss ap={0};
+  ticks=30000;
+  cold_begin(0); submit_wildcard();
+  ap.pub.ies=&ie; ap.pub.channel=channel; ap.pub.bssid[0]=2; ap.pub.bssid[5]=1;
+  ap.ts=(unsigned long)(ticks-21000); rd.bss_list=&ap;
+  complete_wildcard();
+  for (unsigned i=0;i<32;++i) {
+    bool queued=reopen_hidden(wire_done);
+    if (queued) { run_worker(0); submit_wildcard(); }
+    run_worker(100);
+    if (queued) complete_wildcard();
+  }
+  if (scans!=1) {
+    fprintf(stderr,"hidden cache: %u air scans after 32 reopens\n",scans);
+    exit(53);
+  }
+  run_worker(16799);
+  assert(!reopen_hidden(1)); // 19999 ms since the successful snapshot
+  run_worker(1);
+  assert(reopen_hidden(1));
+  run_worker(0);
+  assert(scans==2 && wire_done==1 && scan_waiting);
+  run_worker(12000); // A timeout must not renew the previous snapshot.
+  check_worker_idle();
+  if (!reopen_hidden(2)) {
+    fprintf(stderr,"hidden cache: timeout delayed retry\n");
+    exit(54);
+  }
+  run_worker(0); submit_wildcard();
+  ap.pub.channel=channel+1; ap.pub.signal=-4700; ap.ts=(unsigned long)ticks;
+  ie.len=3; ie.data[1]=1; ie.data[2]='B';
+  complete_wildcard();
+  check_menu(3,2,1,false);
+  check_worker_idle();
+  assert(scans==3 && wire_done==2 && nw_wifi_stats.scans==2 && !joins && !powers);
+  rd.bss_list=NULL;
+  puts("hidden cache: 32 reopens, one scan, retry at 20000 ms, immediate retry after timeout");
+  return 0;
+}
+// Real snapshot and age calculation. The menu loses its last name one
+// tick after publication, then the next scan hears nothing new.
+bool reopen_expired(unsigned done);
+void check_expiry_link(bool joined);
+void replace_expired(void);
+void delay_expiry_done(void (*complete)(void),int scenario);
+static int expired_cache(int scenario) {
+  struct cfg80211_internal_bss ap[3]={0};
+  struct cfg80211_bss_ies ie[3]={0};
+  const unsigned ages[]={120000,60000,120001};
+  ticks=130000;
+  cold_begin(0); submit_wildcard();
+  for (unsigned i=0;i<3;++i) {
+    ap[i].ts=(unsigned long)(ticks-ages[i]);
+    ap[i].pub.ies=ie+i; ap[i].pub.channel=channel+1;
+    ap[i].pub.bssid[0]=2; ap[i].pub.bssid[5]=(u8)(i+1);
+    ap[i].pub.signal=-4700;
+    ie[i].len=i ? 3 : 2; ie[i].data[1]=i ? 1 : 0; ie[i].data[2]=(u8)('B'+i);
+    if (i) ap[i-1].next=ap+i;
+  }
+  rd.bss_list=ap;
+  complete_wildcard();
+  assert(bss_count==2 && bsses[0].bssid[5]==2 && bsses[1].bssid[5]==1);
+  check_menu(1,1,2,false);
+  run_worker(1);
+  if (scenario==17) {
+    // Model a join to the old name, then a pending join to another BSSID.
+    status.state=NW_STA_UP; memcpy(status.bssid,ap[1].pub.bssid,6);
+    check_expiry_link(true);
+    status.state=NW_STA_AUTH; status.bssid[5]=4;
+    check_expiry_link(false);
+    check_worker_idle();
+    assert(scans==1 && wire_done==1 && nw_wifi_stats.scans==1);
+    rd.bss_list=NULL;
+    puts("expired cache: joined age zero, joining deferred, no off-channel request");
+    return 0;
+  }
+  if (!reopen_expired(1)) {
+    fprintf(stderr,"expired cache: no refresh at 60001 ms\n"); exit(56);
+  }
+  run_worker(0); submit_wildcard();
+  if (scenario==31) {
+    // The first worker releases its ticket before counting success. Admit
+    // another wildcard in that gap and let the replacement succeed too.
+    run_worker(1000);
+    before_generation=replace_expired;
+    complete_wildcard();
+    assert(!before_generation && scans==2 && wire_done==2 && scan_waiting);
+    run_worker(0); submit_wildcard();
+    run_worker(3000); complete_wildcard(); check_worker_idle();
+    assert(scans==3 && wire_done==3 && nw_wifi_stats.scans==3);
+    if (reopen_expired(2)) {
+      fprintf(stderr,"old success cleared replacement retry window\n"); exit(82);
+    }
+    run_worker(16999); // 19999 ms since admission, including the scan itself.
+    assert(!reopen_expired(2));
+    run_worker(1); assert(reopen_expired(2));
+    run_worker(0); submit_wildcard();
+    ap[1].ts=(unsigned long)ticks;
+    complete_wildcard(); check_menu(3,2,2,false); check_worker_idle();
+    assert(scans==4 && wire_done==4 && nw_wifi_stats.scans==4);
+    rd.bss_list=NULL;
+    puts("expired cache: replacement success kept 19999/20000 ms admission boundary");
+    return 0;
+  }
+  if (scenario==18 || scenario==19 || scenario==21) {
+    const bool replace=scenario!=18;
+    if (!replace) ap[1].ts=(unsigned long)(ticks-60000);
+    if (scenario==21) before_generation=replace_expired;
+    delay_expiry_done(complete_wildcard,scenario);
+    assert(!before_generation);
+    check_worker_idle();
+    assert(scans==2u+replace && wire_done==2 && nw_wifi_stats.scans==2);
+    if (!reopen_expired(2)) {
+      if (scenario==21) { fprintf(stderr,"expired cache: pre-publication replacement masked timeout\n"); exit(62); }
+      if (replace) { fprintf(stderr,"expired cache: old success masked timeout\n"); exit(60); }
+      fprintf(stderr,"expired cache: delayed callback masked expiry\n"); exit(59);
+    }
+    run_worker(0); submit_wildcard();
+    ap[1].ts=(unsigned long)ticks;
+    complete_wildcard();
+    check_menu(3,2,2,false); check_worker_idle();
+    assert(scans==3u+replace && wire_done==3 && nw_wifi_stats.scans==3);
+    rd.bss_list=NULL;
+    puts(scenario==21 ? "expired cache: replacement before publication, timeout, immediate retry" :
+         replace ? "expired cache: old success, replacement timeout, immediate retry" :
+                   "expired cache: visible at publication, expired before callback, immediate retry");
+    return 0;
+  }
+  // The 20 s window includes the time spent scanning.
+  run_worker(3000); complete_wildcard();
+  assert(scans==2 && bss_count==1 && wire_done==2);
+  for (unsigned i=0;i<32;++i) {
+    bool queued=reopen_expired(wire_done);
+    if (queued) { run_worker(0); submit_wildcard(); }
+    run_worker(100);
+    if (queued) complete_wildcard();
+  }
+  if (scans!=2) {
+    fprintf(stderr,"expired cache: %u air scans after 32 reopens\n",scans); exit(57);
+  }
+  if (scenario==20) {
+    // A user-initiated scan is allowed inside the throttle window.
+    // If it times out, its failure must not inherit the earlier silence.
+    next_scan(false);
+  } else {
+    run_worker(13799);
+    assert(!reopen_expired(2));
+    run_worker(1);
+    assert(reopen_expired(2));
+  }
+  run_worker(0); run_worker(12000);
+  check_worker_idle();
+  assert(scans==3 && wire_done==2 && nw_wifi_stats.scans==2);
+  if (!reopen_expired(3)) {
+    fprintf(stderr,"expired cache: timeout inherited earlier throttle\n"); exit(61);
+  }
+  run_worker(0); submit_wildcard();
+  // Even a retry can return a name that expires immediately afterwards.
+  ap[1].ts=(unsigned long)(ticks-60000);
+  complete_wildcard();
+  check_menu(4,2,2,false); check_worker_idle();
+  assert(scans==4 && wire_done==3 && nw_wifi_stats.scans==3 && !joins && !powers);
+  run_worker(1);
+  if (!reopen_expired(4)) {
+    fprintf(stderr,"expired cache: retry masked newly expired name\n"); exit(58);
+  }
+  run_worker(0); submit_wildcard();
+  ap[1].ts=(unsigned long)ticks;
+  complete_wildcard();
+  check_menu(5,3,2,false); check_worker_idle();
+  assert(scans==5 && wire_done==4 && nw_wifi_stats.scans==4);
+  rd.bss_list=NULL;
+  puts(scenario==20 ? "expired cache: explicit scan during throttle, timeout, immediate retry" :
+                      "expired cache: 60001 refresh, 32 reopens, 20000 retry, timeout, name restored");
+  return 0;
+}
+// A nonempty, zero-filled SSID can outlive the last name in a full snapshot.
+void padded_menu(unsigned stage,unsigned len);
+static int padded_cache(unsigned len) {
+  struct cfg80211_internal_bss ap[129]={0};
+  struct cfg80211_bss_ies hidden={.len=2+len,.data={0,(u8)len}}, name=hidden;
+  name.data[len==32 ? 33 : 3]='X'; // only the last octet distinguishes the 32-byte name
+  ticks=80000;
+  cold_begin(0); submit_wildcard();
+  for (unsigned i=0;i<129;++i) {
+    ap[i].ts=(unsigned long)ticks;
+    ap[i].pub.bssid[0]=2; ap[i].pub.bssid[5]=(u8)(i+1);
+    ap[i].pub.channel=i==128 ? channel+1 : channel;
+    ap[i].pub.ies=i<127 ? &hidden : &name;
+    if (i) ap[i-1].next=ap+i;
+  }
+  ap[127].ts-=40001; // visible through 19999 ms after publication
+  ap[128].ts-=40002; // outside the 128-row menu snapshot
+  rd.bss_list=ap;
+  complete_wildcard();
+  run_worker(19999); padded_menu(0,len);
+  run_worker(1); padded_menu(1,len);
+  run_worker(0); submit_wildcard();
+  // Reveal the first BSSID and refresh the previously evicted sibling.
+  ap[0].pub.ies=&name;
+  ap[0].ts=ap[128].ts=(unsigned long)ticks;
+  complete_wildcard();
+  run_worker(20000); padded_menu(2,len);
+  // The helper's independent indexed dump also keeps both radios and the raw IE.
+  struct sheng_driver driver={.client=&rd};
+  struct wpa_scan_results *list=sheng_scan_results(&driver);
+  assert(list && list->num==129 && !snapshot);
+  for (unsigned i=0;i<2;++i) {
+    const struct wpa_scan_res *row=list->res[i];
+    assert(row->bssid[5]==(i ? 129 : 1) && row->freq==(i ? 5180 : 2412));
+    assert(row->ie_len==name.len && !memcmp(row+1,name.data,name.len));
+  }
+  wpa_scan_results_free(list);
+  check_worker_idle();
+  assert(scans==2 && wire_done==2 && nw_wifi_stats.scans==2 && !joins && !powers);
+  rd.bss_list=NULL;
+  printf("padded cache: len=%u last name expired, one refresh, both radios in menu and helper\n",len);
+  return 0;
+}
+void finish_before_generation(void (*leave)(void)) {
+  assert(!before_generation && scan_waiting);
+  before_generation=leave;
+  finish_air();
+  assert(!before_generation);
+}
+void rejoin_scan(int scenario);
+static int cold(int scenario) {
+  if (scenario==37 || scenario==38) return padded_cache(scenario==37 ? 3 : 32);
+  if (scenario==31) return expired_cache(scenario);
+  if (scenario==35) {
+    rejoin_scan(scenario);
+    assert(joins==2 && !disconnects && scans==2);
+    return 0;
+  }
+  if (scenario==30 || (scenario>=32 && scenario<=34) || scenario==36) {
+    rejoin_scan(scenario);
+    assert(joins==(scenario==34 ? 1u : 2u) && !disconnects);
+    assert(scans==(scenario==34 ? 4u : scenario==30 ? 2u : 3u));
+    return 0;
+  }
+  if (scenario>=22 && scenario<=29) {
+    rejoin_scan(scenario);
+    const bool queued=scenario==22 || scenario==27 || scenario==28;
+    assert(joins==2 && disconnects==1 && scans==(queued ? 2u : 3u));
+    return 0;
+  }
+  if (scenario>=16 && scenario<=21) return expired_cache(scenario);
+  if (scenario==15) return hidden_reopen();
+  if (scenario==14) return named_cache();
+  if (scenario==13) return overlapping_dump();
+  if (scenario>=10 && scenario<=12) return late_scan(scenario>=11,scenario==12);
+  static struct cfg80211_internal_bss rows[129];
+  static struct ieee80211_channel bands[129];
+  static struct cfg80211_bss_ies elements[129];
+  static const unsigned mhz[]={2412,2417,2422,2427,2432,2437,2442,2447,2452,2457,2462,
+                               5180,5200,5220,5240,5745,5765,5785,5805,5825,2472,2484,5500};
+  assert(!bss_count && !scans && !rd.bss_list && !join_waiting && status.state==NW_STA_IDLE);
+  ticks=3000;
+  cold_begin(scenario);
+  assert(scans==1 && scan_waiting && !ui.operation && !joins && !powers);
+  const unsigned count[]={25,0,2,129,1,3,128,2,2,1};
+  assert(scenario>=0 && (unsigned)scenario<ARRAY_SIZE(count));
+  if (scenario>=8) start_scoped_scan(scenario);
+  for (unsigned i=0;i<count[scenario];++i) {
+    struct cfg80211_internal_bss *row=&rows[i];
+    struct cfg80211_bss_ies *ie=&elements[i];
+    bands[i].center_freq=mhz[scenario==0 && i>=2 ? i-2 : 0];
+    row->ts=(unsigned long)(ticks-i);
+    row->pub.bssid[0]=2; row->pub.bssid[5]=(u8)(i+1);
+    row->pub.ies=ie; row->pub.channel=&bands[i];
+    if (scenario>=8) row->pub.channel=rd.scan_req->req.channels[i];
+    row->pub.signal=-4700; row->pub.capability=0x11; row->pub.beacon_interval=100;
+    unsigned len=(scenario==0 && i==0) || (scenario==3 && i<128) ||
+                 (scenario==6 && i<127) ? 0 : 4;
+    if (scenario==0 && i==2) len=32;
+    ie->len=2+len; ie->data[1]=(u8)len;
+    for (unsigned j=0;j<len;++j) ie->data[j+2]=(u8)(len==32 && j==1 ? 0 : 'A'+j%26);
+    if (scenario>=8) ie->data[5]=(u8)('D'+i);
+    if (scenario==0 && i==1) ie->data[0]=1; // rates only, no SSID element
+    if (scenario==4) {
+      // Two complete vendor elements cross the module's 384-byte IE ceiling.
+      ie->data[6]=221; ie->data[7]=250; ie->data[258]=221; ie->data[259]=150; ie->len=410;
+    }
+    if (scenario==5 && !i) row->pub.channel=NULL;
+    if (scenario==5 && i==1) row->pub.ies=NULL;
+    row->next=rd.bss_list; rd.bss_list=row;
+  }
+  // Artificial age controls. No intervening worker timeout or power transition.
+  if (scenario==2) ticks+=60001;
+  if (scenario==7) ticks+=60000;
+  save_scan();
+  if (scenario>=8) { free(rd.scan_req); rd.scan_req=NULL; }
+  deliver_scan(); check_worker_idle();
+  assert(status.state==NW_STA_IDLE && !joins && !powers && nw_wifi_stats.scans==1);
+  assert(bss_count==nw_wifi_stats.bss_seen);
+  cold_end(scenario);
+  return 0;
+}

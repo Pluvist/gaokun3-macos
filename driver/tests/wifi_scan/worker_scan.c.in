@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Keep the pinned step and both checks for immediate work. The virtual pump
+// supplies the board poll and RX counters. No other timer, TX or RPC backlog.
+int worker_case(int state,int traffic);
+void worker_pump(void);
+void advance_ms(unsigned ms) { ticks+=ms; }
+unsigned published_scans(void) { return scans; }
+unsigned published_disconnects(void) { return disconnects; }
+u64 queued_ticket(void) {
+  return ui.operation==NW_CONTROL_SCAN_REQUEST && ui.scan_id==scan_waiting ? scan_waiting : 0;
+}
+int reject_publication(u64 ticket);
+static int reject_scan(void) { return reject_publication(queued_ticket()); }
+static int g_hw;
+static void receive_report(void) {}
+static void wmi_stuck(void) {}
+void nw_wifi_link_state(char *text,int size) { (void)text; (void)size; }
+static void nw_wifi_control_poll(void) {}
+static int nw_wifi_control_pending(void) { return 0; }
+static bool polling;
+void nw_wifi_irq_mode(int delivered) { polling=!delivered; }
+static unsigned lx_next_wait_ms(unsigned maximum) {
+  return polling && maximum>1 ? 1 : maximum;
+}
+@PENDING@
+@WAIT@
+@STEP@

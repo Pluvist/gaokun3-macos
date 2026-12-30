@@ -1,0 +1,739 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+#include "WifiScan.h"
+#include "WifiScanResult.h"
+#include <cstdlib>
+using user_addr_t=uintptr_t;
+@ABI@
+static_assert(sizeof(scan_result)==0x8e8 && offsetof(scan_result,ssid_length)==0x60 &&
+              offsetof(scan_result,elements)==0x8c && offsetof(scan_result,timestamp)==0x8d0);
+static uint64_t mach_continuous_time(){return continuous_ms()*1000000ULL;}
+static void absolutetime_to_nanoseconds(uint64_t n,uint64_t *out){*out=n;}
+static int copyin(user_addr_t src,void *dst,size_t n){memcpy(dst,reinterpret_cast<void *>(src),n);return 0;}
+static int (*during_copy)();
+static int copyout(const void *src,user_addr_t dst,size_t n){
+  unlocked(); assert(!depth);
+  if (during_copy) {
+    auto fn=during_copy; during_copy=nullptr;
+    if (int error=fn()) return error;
+  }
+  memcpy(reinterpret_cast<void *>(dst),src,n); return 0;
+}
+@WIRE@
+enum { kScanReq=10, kScanReqMultiple=86, kScanCacheClear=90, kScanResult=11, kSupportedChannels=27, kHwSupportedChannels=254 };
+static int dispatch(int type,void *buffer,uint32_t length,bool kernel=true) {
+  apple80211req rq{}; rq.req_type=type; rq.req_kernel=kernel; rq.req_len=length;
+  rq.req_data=reinterpret_cast<uintptr_t>(buffer);
+  nw_wifi_status st{}; visible_status(st);
+  union Out { uint8_t raw[5120]; channels_list chans; scan_result res; } out{};
+  switch(type){
+@BEGIN@
+@CLEAR@
+@SUPPORTED@
+@RESULT@
+  default:return EINVAL;
+  }
+}
+static void request_scan(bool cached) {
+  uint8_t req[1400]{};
+  const uint32_t type=cached ? kScanTypeCached : 0;
+  memcpy(req+0x34,&type,4);
+  assert(!dispatch(kScanReq,req,sizeof req));
+}
+extern "C" void next_scan(bool cached) {
+  assert(!dispatch(kScanCacheClear,nullptr,0));
+  request_scan(cached);
+  assert(gPower && gScanning==kScanAir);
+}
+extern "C" void reopen_pending(unsigned done) {
+  const auto ticket=gAirTicket;
+  next_scan(true);
+  assert(ticket && gAirTicket==ticket && completions==done && !changes);
+}
+extern "C" void check_menu(unsigned done,unsigned updates,unsigned id,bool pending) {
+  assert(gPower && (pending ? gScanning==kScanAir : !gScanning));
+  if (completions!=done) { fprintf(stderr,"wrong scan completion count\n"); std::exit(49); }
+  scan_result row{};
+  if (id) {
+    assert(!gScanning);
+    // Reopening a cached list before EOF must restart at its first row.
+    assert(!dispatch(kScanResult,&row,sizeof row) && row.bssid[5]==id);
+    request_scan(true);
+    assert(!gScanning && !dispatch(kScanResult,&row,sizeof row));
+    assert(row.bssid[5]==id && row.ssid_length==1 && row.ssid[0]=='A'+id);
+    assert(row.rssi==-47 && row.ch.channel==36);
+  }
+  assert(dispatch(kScanResult,&row,sizeof row)==EIO && !gScanCursor);
+  assert(completions==done && changes==updates);
+  if (id) {
+    // Clear rewinds the walk without destroying the worker snapshot or
+    // announcing another update for the same generation.
+    assert(!dispatch(kScanResult,&row,sizeof row));
+    assert(!dispatch(kScanCacheClear,nullptr,0));
+    if (dispatch(kScanResult,&row,sizeof row) || row.bssid[5]!=id) {
+      fprintf(stderr,"clear failed to rewind scan walk\n"); std::exit(50);
+    }
+    assert(dispatch(kScanResult,&row,sizeof row)==EIO && changes==updates);
+  }
+}
+extern "C" void check_replacement() {
+  scan_result row{};
+  assert(gPower && !gScanning && completions==2 && !changes);
+  assert(!dispatch(kScanResult,&row,sizeof row) && row.bssid[5]==3);
+  request_scan(true);
+  for (unsigned id=3;id<=4;++id) {
+    assert(!dispatch(kScanResult,&row,sizeof row) && row.bssid[5]==id);
+    assert(row.ssid_length==1 && row.ssid[0]=='A'+id && row.ch.channel==36);
+  }
+  assert(dispatch(kScanResult,&row,sizeof row)==EIO && changes==1 && !gScanning);
+}
+// The final GET races an earlier direct ioctl in copyout. The other reader
+// uses the kernel path, as the menu does. Neither may publish partial data.
+static int read_end() {
+  scan_result r{};
+  assert(dispatch(kScanResult,&r,sizeof r)==EIO && !changes);
+  return 0;
+}
+// The module has published its next snapshot, but its callback has yet to
+// acquire the menu lock. Hold the actual completion ticket across copyout.
+static void delayed_done() {
+  static uint64_t ticket;
+  assert(!scan_channel(2412) && gScanning==kScanAir);
+  run_worker(0); finish_air();
+  assert(completions==3 && changes==1);
+  assert(!scan_channel(2412) && gScanning==kScanAir);
+  run_worker(0);
+  during_copy=[]() {
+    scan_result end{};
+    assert(dispatch(kScanResult,&end,sizeof end)==EIO && changes==1);
+    nw_wifi_events ev{};
+    ev.scan_done=[]() { ticket=nw_wifi_scan_completion_v1(); };
+    nw_wifi_set_events(&ev);
+    finish_air();
+    ev.scan_done=on_scan_done; nw_wifi_set_events(&ev);
+    assert(ticket && ticket==gAirTicket && scan_generation()==4 && completions==3);
+    return 0;
+  };
+  scan_result r{};
+  assert(!dispatch(kScanResult,&r,sizeof r,false) && !during_copy);
+  if (changes!=1) { fprintf(stderr,"stale update before scan callback\n"); std::exit(47); }
+  finish_scan(false,ticket);
+  assert(!gScanning && completions==4 && !dispatch(kScanResult,&r,sizeof r));
+  assert(r.bssid[5]==99 && dispatch(kScanResult,&r,sizeof r)==EIO && changes==2);
+  check_worker_idle();
+  puts("delayed_done: stale update suppressed, replacement delivered");
+}
+static void after_empty() {
+  uint8_t request[1400]{};
+  const uint32_t cached=kScanTypeCached;
+  memcpy(request+0x34,&cached,4);
+  assert(!dispatch(kScanReq,request,sizeof request) && gScanning==kScanAir);
+  run_worker(0); finish_air(); check_worker_idle();
+  assert(completions==2 && scan_generation()==2 && nw_wifi_bss_count()==1);
+  scan_result r{};
+  during_copy=[]() -> int { read_end(); return EFAULT; };
+  assert(dispatch(kScanResult,&r,sizeof r,false)==EFAULT && !during_copy && !changes);
+  // A new explicit walk supersedes the blocked one, even for the same generation.
+  during_copy=[]() {
+    read_end();
+    uint8_t req[1400]{}; const uint32_t type=kScanTypeCached;
+    memcpy(req+0x34,&type,4);
+    assert(!dispatch(kScanReq,req,sizeof req) && !gScanning);
+    return 0;
+  };
+  assert(!dispatch(kScanResult,&r,sizeof r,false) && !during_copy && !changes);
+  during_copy=read_end;
+  assert(!dispatch(kScanResult,&r,sizeof r,false) && !during_copy);
+  assert(r.bssid[5]==99 && r.ssid_length==1 && r.ssid[0]=='z');
+  if (changes!=1) { fprintf(stderr,"lost update after empty scan and slow copy\n"); std::exit(43); }
+  assert(!dispatch(kScanResult,&r,sizeof r) && dispatch(kScanResult,&r,sizeof r)==EIO);
+  assert(changes==1 && completions==2);
+  puts("after_empty: failed, superseded and successful slow copy passed");
+  delayed_done();
+}
+static void two_readers() {
+  scan_result first{};
+  // EOF can see two unfinished copies. One success cannot cover a failure.
+  during_copy=[]() -> int {
+    scan_result second{};
+    during_copy=read_end;
+    assert(!dispatch(kScanResult,&second,sizeof second,false) && second.bssid[5]==2);
+    assert(!during_copy && !changes);
+    return EFAULT;
+  };
+  assert(dispatch(kScanResult,&first,sizeof first,false)==EFAULT && !changes);
+  during_copy=[]() {
+    scan_result second{};
+    assert(!dispatch(kScanResult,&second,sizeof second) && second.bssid[5]==2);
+    return read_end();
+  };
+  assert(!dispatch(kScanResult,&first,sizeof first,false) && first.bssid[5]==1 && !during_copy);
+  if (changes!=1) { fprintf(stderr,"lost update after overlapping scan reads\n"); std::exit(44); }
+  puts("two_readers: both rows copied, one update");
+}
+static void rewind_while_copying() {
+  during_copy=[]() {
+    read_end();
+    // No SET between walks. A failed retry must not retire a valid first walk.
+    scan_result next{};
+    during_copy=[]() -> int { return EFAULT; };
+    const int rc=dispatch(kScanResult,&next,sizeof next,false);
+    if (rc==EIO) {
+      fprintf(stderr,"slow copy blocked next walk\n"); std::exit(45);
+    }
+    assert(rc==EFAULT && !during_copy);
+    read_end();
+    assert(!dispatch(kScanResult,&next,sizeof next));
+    assert(next.bssid[5]==1 && next.ch.channel==36 && !changes);
+    return 0;
+  };
+  scan_result r{};
+  assert(!dispatch(kScanResult,&r,sizeof r,false) && !during_copy && r.bssid[5]==1);
+  if (changes!=1) { fprintf(stderr,"lost update across next walk\n"); std::exit(46); }
+  assert(dispatch(kScanResult,&r,sizeof r)==EIO && changes==1 && !gScanCursor);
+  puts("rewind: next walk started before old copy returned, cursor preserved");
+}
+static void full_walk() {
+  // Hold the first and last copy at EOF. The 127 hidden rows must not
+  // obscure the sole named BSS or publish before both copies succeed.
+  during_copy=[]() {
+    scan_result row{};
+    for (unsigned i=1;i<128;++i) {
+      if (i==127) during_copy=read_end;
+      assert(!dispatch(kScanResult,&row,sizeof row,i!=127));
+      assert(row.bssid[5]==i+1 && row.ssid_length==(i==127 ? 4 : 0) && !changes);
+    }
+    return 0;
+  };
+  scan_result first{};
+  assert(!dispatch(kScanResult,&first,sizeof first,false) && first.bssid[5]==1 && !during_copy);
+  if (changes!=1) { fprintf(stderr,"lost update after full scan walk\n"); std::exit(48); }
+  puts("full_walk: 128 rows, two outstanding at EOF, one update");
+}
+extern "C" bool reopen_hidden(unsigned done) {
+  assert(gPower && !gScanning && completions==done && nw_wifi_bss_count()==1);
+  // Exercise the multiple-network form as well as the single request.
+  uint8_t req[1400]{};
+  const uint32_t type=kScanTypeCached;
+  memcpy(req+SHENG_WIFI_SCAN_TYPE,&type,4);
+  assert(!dispatch(kScanReqMultiple,req,sizeof req));
+  if (gScanning==kScanAir) return true;
+  scan_result row{};
+  assert(!gScanning && !dispatch(kScanResult,&row,sizeof row));
+  assert(!row.ssid_length && row.bssid[5]==1 && row.ch.channel==1 && row.timestamp==9000000000ULL);
+  assert(dispatch(kScanResult,&row,sizeof row)==EIO && changes==1 && completions==done);
+  return false;
+}
+extern "C" void check_named_cache(unsigned stage) {
+  assert(gPower && !gScanning && completions==1+(stage==2) && nw_wifi_bss_count()==2);
+  scan_result r{};
+  if (stage==1) {
+    assert(!dispatch(kScanResult,&r,sizeof r) && !r.ssid_length && r.age_ms==60000);
+    assert(dispatch(kScanResult,&r,sizeof r)==EIO && changes==1);
+    request_scan(true);
+    if (gScanning!=kScanAir) {
+      fprintf(stderr,"idle cache reused with no live named result\n");
+      std::exit(52);
+    }
+    const auto ticket=gAirTicket;
+    request_scan(true);
+    assert(ticket && gAirTicket==ticket && completions==1);
+    return;
+  }
+  for (unsigned pass=0;pass<2;++pass) {
+    request_scan(true);
+    assert(!gScanning);
+    for (unsigned i=0;i<2;++i) {
+      assert(!dispatch(kScanResult,&r,sizeof r,pass==0));
+      assert(r.bssid[5]==i+1 && r.ch.channel==(i ? 36u : 1u) && r.ch.flags==(i ? 0x12u : 0x0au));
+      assert(r.rssi==(stage ? (i ? -42 : -99) : (i ? -96 : -39)) && r.snr==r.rssi+95);
+      assert(r.age_ms==(stage ? 0 : 59999+i));
+      assert(r.timestamp==(stage ? 63000ULL : 3000ULL-i)*1000000ULL);
+      if (stage || i) {
+        assert(r.ssid_length==3 && !memcmp(r.ssid,"A\0B",3));
+        assert(r.elements_length==5 && !memcmp(r.elements+2,r.ssid,3));
+      } else assert(!r.ssid_length);
+    }
+    assert(dispatch(kScanResult,&r,sizeof r)==EIO && changes==1+(stage==2));
+  }
+}
+extern "C" void check_moved_cache() {
+  assert(gPower && !gScanning && completions==3 && changes==2 && scan_generation()==3);
+  const auto ticket=gAirTicket;
+  assert(ticket && nw_wifi_bss_count()==2);
+  scan_result r{};
+  for (unsigned i=0;i<2;++i) {
+    assert(!dispatch(kScanResult,&r,sizeof r,i==0));
+    assert(r.bssid[0]==2 && r.bssid[5]==i+1 && r.ssid_length==3 && !memcmp(r.ssid,"A\0B",3));
+    assert(r.ch.channel==(i ? 44u : 6u) && r.ch.flags==(i ? 0x12u : 0x0au));
+    assert(r.age_ms==0 && r.timestamp==63001000000ULL);
+    // A repeated menu callback for this generation must not rewind a partial walk.
+    finish_scan(false,ticket);
+    assert(gScanCursor==i+1 && completions==3 && changes==2);
+  }
+  assert(dispatch(kScanResult,&r,sizeof r)==EIO && changes==3);
+  run_worker(60001);
+  finish_scan(false,ticket);
+  assert(dispatch(kScanResult,&r,sizeof r)==EIO && !gScanCursor);
+  assert(changes==3 && completions==3 && scan_generation()==3);
+}
+extern "C" void check_discovery_cache() {
+  assert(!gScanning && completions==4 && changes==3 && scan_generation()==4);
+  nw_bss_info b{};
+  assert(!nw_wifi_bss_get(0,&b) && b.bssid[5]==2 && b.age_ms==60000);
+  assert(!nw_wifi_bss_get(1,&b) && b.bssid[5]==1 && b.age_ms==60001);
+  // A second reader skips the stale sibling and reaches EOF while the
+  // only live row is in copyout. A repeated callback must not retire it.
+  during_copy=[]() {
+    scan_result end{};
+    assert(dispatch(kScanResult,&end,sizeof end)==EIO && changes==3);
+    on_scan_done();
+    assert(completions==4 && changes==3);
+    return 0;
+  };
+  scan_result r{};
+  assert(!dispatch(kScanResult,&r,sizeof r,false) && !during_copy);
+  assert(r.bssid[5]==2 && r.ch.channel==44 && r.age_ms==60000);
+  assert(r.ssid_length==3 && !memcmp(r.ssid,"A\0B",3));
+  if (changes!=4) {
+    fprintf(stderr,"duplicate callback lost pending cache update\n"); std::exit(55);
+  }
+  assert(!dispatch(kScanResult,&r,sizeof r) && r.bssid[5]==2);
+  assert(dispatch(kScanResult,&r,sizeof r)==EIO && changes==4 && completions==4);
+}
+extern "C" void padded_menu(unsigned stage,unsigned len) {
+  assert(!gScanning && completions==1+(stage==2) && nw_wifi_bss_count()==128);
+  if (stage!=1) request_scan(true);
+  if (stage==2 && gScanning==kScanAir) {
+    fprintf(stderr,"binary SSID mistaken for hidden after refresh\n");
+    std::exit(88);
+  }
+  assert(!gScanning);
+  scan_result r{};
+  for (unsigned i=0;i<(stage==1 ? 127u : 128u);++i) {
+    assert(!dispatch(kScanResult,&r,sizeof r));
+    const unsigned id=stage!=2 || !i ? i+1 : i==1 ? 129 : i;
+    const bool named=stage==2 ? i<2 : i==127;
+    assert(r.bssid[5]==id && r.ch.channel==(id==129 ? 36u : 1u));
+    uint8_t expected[32]{};
+    if (named) expected[len==32 ? len-1 : 1]='X';
+    assert(r.ssid_length==len && !memcmp(r.ssid,expected,len));
+    assert(r.elements_length==len+2 && r.elements[0]==0 && r.elements[1]==len);
+    assert(!memcmp(r.elements+2,r.ssid,len));
+    if (named) assert(r.age_ms==(stage==2 ? 20000u : 60000u));
+  }
+  assert(dispatch(kScanResult,&r,sizeof r)==EIO && changes==completions);
+  if (stage==1) {
+    request_scan(true);
+    if (gScanning!=kScanAir) {
+      fprintf(stderr,"zero-filled SSIDs suppressed refresh after last name expired\n");
+      std::exit(87);
+    }
+  }
+}
+extern "C" bool reopen_expired(unsigned done) {
+  assert(gPower && !gScanning && completions==done && nw_wifi_bss_count()>0);
+  const auto updates=changes;
+  request_scan(true);
+  scan_result r{};
+  assert(dispatch(kScanResult,&r,sizeof r)==EIO && !gScanCursor && changes==updates);
+  assert(!gScanning || gScanning==kScanAir);
+  if (gScanning) {
+    const auto ticket=gAirTicket;
+    request_scan(true);
+    assert(ticket && gAirTicket==ticket && completions==done);
+  }
+  return gScanning==kScanAir;
+}
+// The worker publishes its snapshot before the menu callback takes gLock.
+// Hold that callback while a reader or a replacement wins the lock.
+extern "C" void replace_expired() {
+  const auto old=gAirTicket;
+  assert(gScanning==kScanAir && scan_generation()==1);
+  request_scan(true);
+  assert(old && gAirTicket!=old && gScanning==kScanAir);
+}
+extern "C" void delay_expiry_done(void (*complete)(),int scenario) {
+  static uint64_t ticket;
+  const auto old=gAirTicket;
+  nw_wifi_events ev{};
+  ev.scan_done=[]() { ticket=nw_wifi_scan_completion_v1(); };
+  nw_wifi_set_events(&ev);
+  complete();
+  ev.scan_done=on_scan_done; nw_wifi_set_events(&ev);
+  assert(ticket && ticket==old && gScanning==kScanAir);
+  assert(scan_generation()==2 && completions==1 && changes==1);
+  if (scenario!=18) {
+    if (scenario==19) request_scan(true);
+    assert(gAirTicket!=ticket && gScanning==kScanAir);
+    finish_scan(false,ticket);
+    assert(gScanning==kScanAir && completions==1);
+    run_worker(0); run_worker(12000);
+  } else {
+    scan_result r{};
+    assert(!dispatch(kScanResult,&r,sizeof r) && r.bssid[5]==2 && r.age_ms==60000);
+    assert(dispatch(kScanResult,&r,sizeof r)==EIO && changes==1);
+    run_worker(1);
+    finish_scan(false,ticket);
+  }
+  assert(!gScanning && completions==2 && scan_generation()==2 && changes==1);
+}
+extern "C" void check_expiry_link(bool joined) {
+  request_scan(true);
+  scan_result r{};
+  if (joined) {
+    assert(!gScanning && !dispatch(kScanResult,&r,sizeof r));
+    assert(r.bssid[5]==2 && !r.age_ms && r.ssid_length==1);
+  } else {
+    assert(gScanning==kScanDeferred && deferred.fn && deferred.at==continuous_ms()+2000);
+    run_worker(2000); deferred.fn(nullptr,deferred.arg);
+  }
+  assert(!gScanning && dispatch(kScanResult,&r,sizeof r)==EIO);
+  assert(changes==1 && completions==(joined ? 1u : 2u));
+}
+// A mixed-band request can contain more channel entries than the radio
+// will use. Count *raw* entries separately from the retained MHz list.
+static void check_channel_window() {
+  uint8_t req[SHENG_WIFI_SCAN_MULTIPLE_BYTES]{};
+  for (uint32_t i=0;i<128;++i) {
+    uint32_t band=i<14 ? SHENG_WIFI_CHANNEL_2GHZ : i<64 ? SHENG_WIFI_CHANNEL_5GHZ : 0x2000u;
+    uint32_t channel=i<14 ? i+1 : i<64 ? 36+i-14 : i-63;
+    uint32_t item[3]={1,channel,band|2u};
+    memcpy(req+SHENG_WIFI_SCAN_MULTIPLE_CHANNELS+i*sizeof(item),item,sizeof(item));
+  }
+  uint32_t mhz[SHENG_WIFI_SCAN_FREQUENCIES]{};
+  auto read_count=[&](uint32_t n) {
+    memcpy(req+SHENG_WIFI_SCAN_MULTIPLE_CHANNEL_COUNT,&n,sizeof(n));
+    return sheng_wifi_scan_frequencies(req,sizeof(req),SHENG_WIFI_SCAN_MULTIPLE_CHANNEL_COUNT,
+                                       SHENG_WIFI_SCAN_MULTIPLE_CHANNELS,mhz);
+  };
+  assert(read_count(128)==64 && mhz[0]==2412 && mhz[13]==2484 && mhz[14]==5180 && mhz[63]==5425);
+  assert(!read_count(129));
+}
+extern "C" void cold_begin(int scenario) {
+  if (!scenario) check_channel_window();
+  nw_wifi_events ev{}; ev.scan_done=on_scan_done; nw_wifi_set_events(&ev);
+  assert(gPower && !gScanning && !gLinkUpMs && !scan_generation() && !nw_wifi_bss_count());
+  uint8_t request[1400]{};
+  const bool multi=scenario%2!=0;
+  const uint32_t scanType=scenario<2 ? kScanTypeCached : 0;
+  memcpy(request+(multi ? SHENG_WIFI_SCAN_TYPE : 0x34),&scanType,4);
+  if(scenario>=8) {
+    // Fixed Apple80211 offsets and flags keep this input independent of the parser.
+    const channel list[]={{1,36,0x12},{1,36,0x12},{1,0,0},{1,1,0x0a}};
+    const uint32_t count=multi ? 3 : 4;
+    memcpy(request+(multi ? 0x210 : 0x44),&count,4);
+    memcpy(request+(multi ? 0x214 : 0x48),list,count*sizeof(channel));
+    if(multi) {
+      const uint32_t entries=2, length=4;
+      memcpy(request+8,&entries,4);
+      memcpy(request+16,&length,4);
+      memcpy(request+20,"ABCD",4); // Next entry is an explicit wildcard.
+    }
+  }
+  assert(!dispatch(multi ? kScanReqMultiple : kScanReq,request,sizeof request));
+  assert(gScanning==kScanAir && !deferred.fn && !completions);
+  run_worker(0);
+  scan_result r{};
+  assert(dispatch(kScanResult,&r,sizeof r)==EIO && !changes);
+}
+extern "C" void cold_end(int scenario) {
+  assert(!gScanning && completions==1 && !changes && scan_generation()==1);
+  channels_list supported{};
+  assert(!dispatch(kSupportedChannels,&supported,sizeof supported) && supported.count==20);
+  const unsigned expected[]={25,0,0,128,1,1,128,1,2,1}, held[]={25,0,2,128,1,1,128,2,2,1};
+  assert(nw_wifi_bss_count()==int(held[scenario]));
+  scan_result r{};
+  if (expected[scenario]) {
+    assert(dispatch(kScanResult,nullptr,sizeof r)==EINVAL && !gScanCursor);
+    assert(dispatch(kScanResult,&r,0)==EINVAL && !gScanCursor);
+  }
+  unsigned named=0;
+  if(scenario==6) full_walk();
+  if(scenario==8) two_readers();
+  if(scenario==9) rewind_while_copying();
+  for(unsigned i=0;i<expected[scenario];++i) {
+    memset(&r,0xa5,sizeof r);
+    if(dispatch(kScanResult,&r,sizeof r,i%2==0)) {
+      fprintf(stderr,"scan result failed at row %u\n",i);
+      std::exit(42);
+    }
+    const unsigned index=scenario==5 ? 2 : i;
+    assert(r.version==1 && r.bssid[5]==index+1 && r.ch.version==1 && r.rssi==-47 && r.snr==48);
+    assert(r.capability==0x11 && r.beacon_interval==100 && r.age_ms==index+(scenario==7 ? 60000 : 0));
+    assert(r.timestamp==(3000-index)*1000000ULL);
+    if(scenario>=8) {
+      assert(r.ch.channel==(i ? 1u : 36u) && r.ch.flags==(i ? 0x0au : 0x12u));
+      assert(r.elements_length==6 && !r.elements[0] && r.elements[1]==4);
+      assert(r.ssid[3]=='D'+i);
+    }
+    if(scenario==0 && i>=2 && i<22) {
+      const auto &c=supported.list[i-2];
+      assert(c.channel==r.ch.channel && c.flags==(r.ch.flags|0x80));
+      assert(sheng_wifi_channel_mhz(r.ch.channel,r.ch.flags)==
+             (i<13 ? 2412+5*(i-2) : i<17 ? 5180+20*(i-13) : 5745+20*(i-17)));
+    }
+    if(scenario==0 && i>=22) {
+      const unsigned channels[]={13,14,100};
+      assert(r.ch.channel==channels[i-22]);
+    }
+    if(scenario==3 || (scenario==6 && i<127) || (scenario==0 && i<2)) assert(!r.ssid_length);
+    else {
+      assert(r.ssid_length==(scenario==0 && i==2 ? 32 : 4));
+      assert(r.ssid[0]=='A' && r.ssid[1]==(r.ssid_length==32 ? 0 : 'B') && r.ssid[2]=='C' && !memcmp(r.ssid,r.elements+2,r.ssid_length));
+      ++named;
+    }
+    if(scenario==4) assert(r.elements_length==384);
+  }
+  assert(dispatch(kScanResult,&r,sizeof r)==EIO && !gScanCursor && changes==unsigned(expected[scenario]>0));
+  if(scenario==4) {
+    memset(&r,0xa5,sizeof r);
+    assert(!dispatch(kScanResult,&r,SHENG_WIFI_SCAN_ELEMENTS+6));
+    assert(r.elements_length==6 && r.elements[5]=='D' && r.elements[6]==0xa5);
+    assert(dispatch(kScanResult,&r,sizeof r)==EIO && changes==1);
+  }
+  printf("case=%d held=%d returned=%u named=%u scan_done=%u updates=%u\n",
+         scenario,nw_wifi_bss_count(),expected[scenario],named,completions,changes);
+  if(scenario==1) after_empty();
+}
+
+// Exercise both sides of publication, including the gap between releasing
+// the ticket and incrementing the success counter. Rejoin within 20 seconds.
+extern "C" void finish_before_generation(void (*)());
+extern "C" void rejoin_scan(int scenario) {
+  nw_wifi_events ev{};
+  ev.scan_done=on_scan_done; ev.connect_done=complete; ev.link_lost=lost;
+  nw_wifi_set_events(&ev);
+  assert(!menu('a')); run_worker(0); assoc_response(old_ap,0); port_state(1);
+  if (scenario==30 || (scenario>=32 && scenario<=34) || scenario==36) {
+    const bool success=scenario==32 || scenario==33;
+    run_worker(SHENG_WIFI_LINK_SETTLE_MS);
+    assert(!scan_channel(2412) && gScanning==kScanAir);
+    run_worker(0); finish_air();
+    assert(!scan_channel(5180) && gScanning==kScanAir);
+    const auto marked=gAirTicket;
+    const auto cycle=[] {
+      const auto owner=gAirTicket;
+      assert(!menu(0) && gLeaveTicket==owner);
+      assert(!scan_channel(2462) && gAirTicket!=owner);
+      assert(!menu(0) && gLeaveTicket==owner);
+      assert(!gaokun_wifi_set_power(false,false) && !gLeaveTicket && !gScanning);
+      assert(!gaokun_wifi_set_power(true,false));
+    };
+    if (scenario==34) {
+      // The old success races OFF/ON, then loses the menu lock to a fresh
+      // idle request. Its generation must not satisfy that request on timeout.
+      static uint64_t delayed;
+      ev.scan_done=[] { delayed=nw_wifi_scan_completion_v1(); };
+      nw_wifi_set_events(&ev); run_worker(0); finish_before_generation(cycle);
+      ev.scan_done=on_scan_done; nw_wifi_set_events(&ev);
+      assert(delayed==marked && scan_generation()==2 && completions==1);
+      request_scan(true);
+      const auto fresh=gAirTicket;
+      assert(gScanning==kScanAir && fresh!=marked);
+      finish_scan(false,delayed);
+      assert(gScanning==kScanAir && gAirTicket==fresh && completions==1);
+      run_worker(0); run_worker(12000); check_worker_idle();
+      assert(!gScanning && completions==2 && scan_generation()==2);
+      request_scan(true);
+      if (gScanning!=kScanAir || gAirTicket==fresh) {
+        fprintf(stderr,"retired success masked first post-power timeout\n"); std::exit(85);
+      }
+      run_worker(0); finish_air(); check_worker_idle();
+      request_scan(true);
+      assert(!gScanning && completions==3 && scan_generation()==3 && !gScanRefreshAfterPower);
+      puts("post-power replacement: timeout retried immediately, fresh success reused");
+      return;
+    }
+    if (scenario==32) {
+      run_worker(0);
+      // The worker has already counted the success, but its callback
+      // is still waiting for the menu lock.
+      static uint64_t held;
+      ev.scan_done=[] { held=nw_wifi_scan_completion_v1(); };
+      nw_wifi_set_events(&ev); finish_air();
+      ev.scan_done=on_scan_done; nw_wifi_set_events(&ev);
+      assert(held==marked);
+    }
+    if (scenario==33) {
+      // The worker has released the ticket but has not yet advanced scans.
+      run_worker(0); finish_before_generation(cycle);
+      if (completions!=1 || !gScanRefreshAfterPower) {
+        fprintf(stderr,"retired success published into next power cycle\n"); std::exit(84);
+      }
+    } else cycle();
+    const unsigned extra=scenario==36;
+    if (extra) {
+      // A new channel wins admission before the old cancellation ACK.
+      assert(!scan_channel(2462) && gScanning==kScanAir && gAirTicket!=marked);
+      const auto current=gAirTicket;
+      run_worker(0);
+      assert(gAirTicket==current && gScanning==kScanAir && completions==1);
+      finish_air();
+    }
+    run_worker(0);
+    assert(!menu('b')); run_worker(0); assoc_response(new_ap,0); port_state(1);
+    if (scenario==32) finish_scan(false,marked);
+    check_success('b',2); check_worker_idle();
+    assert(!gScanning && completions==1+extra && scan_generation()==1u+success+extra);
+    run_worker(SHENG_WIFI_LINK_SETTLE_MS-1);
+    assert(!scan_channel(5180) && gScanning==kScanDeferred);
+    run_worker(1);
+    assert(!scan_channel(2412) && gScanning==kScanDeferred);
+    if (extra) assert(!scan_channel(2462) && gScanning==kScanDeferred);
+    assert(!scan_channel(5180));
+    if (success) {
+      if (gScanning!=kScanDeferred) {
+        fprintf(stderr,"power cycle erased a completed scan\n"); std::exit(83);
+      }
+      run_worker(SHENG_WIFI_RESCAN_MS-SHENG_WIFI_LINK_SETTLE_MS-1);
+      assert(!scan_channel(5180) && gScanning==kScanDeferred);
+      run_worker(1); assert(!scan_channel(5180));
+    }
+    if (gScanning!=kScanAir) {
+      fprintf(stderr,"power cycle kept cancelled scan after ACK replacement\n"); std::exit(81);
+    }
+    run_worker(0); finish_air(); check_worker_idle();
+    assert(!gScanning && completions==2+extra && scan_generation()==2u+success+extra);
+    printf("rejoin case=%d repeated leave, ACK replacement, OFF/ON, refresh_ms=%u\n",
+           scenario,static_cast<unsigned>(continuous_ms()-gLinkUpMs));
+    return;
+  }
+  if (scenario==28 || scenario==35) {
+    // A previous success advances the counter after admission of 5180.
+    // Its callback precedes the cancellation ACK of that replacement.
+    run_worker(SHENG_WIFI_LINK_SETTLE_MS);
+    assert(!scan_channel(2412) && gScanning==kScanAir);
+    msiWait(1); run_worker(0);
+    static const auto replace=[] {
+      const auto first=gAirTicket;
+      assert(!scan_generation() && !scan_channel(5180) && gAirTicket!=first);
+      assert(!menu(0));
+    };
+    if (scenario==35) {
+      // The success belongs to 2412, but it is 5180 that OFF retires.
+      finish_before_generation([] {
+        replace();
+        assert(!gaokun_wifi_set_power(false,false) && !gaokun_wifi_set_power(true,false));
+      });
+      if (completions || !gScanRefreshAfterPower) {
+        fprintf(stderr,"older success crossed replacement power cycle\n"); std::exit(86);
+      }
+      assert(scan_generation()==1 && !gScanning);
+    } else {
+      finish_before_generation(replace);
+      assert(scan_generation()==1 && !completions && gScanning==kScanAir);
+    }
+    msiWait(1); run_worker(0);
+    const unsigned done=scenario==35 ? 0 : 1;
+    assert(!gScanning && completions==done && !menu('b'));
+    msiWait(1); run_worker(0); assoc_response(new_ap,0); port_state(1);
+    check_success('b',2); check_worker_idle();
+    run_worker(SHENG_WIFI_LINK_SETTLE_MS);
+    assert(!scan_channel(2412));
+    if (gScanning!=kScanDeferred) {
+      fprintf(stderr,"leave erased an earlier successful channel\n"); std::exit(79);
+    }
+    assert(!scan_channel(5180));
+    if (gScanning!=kScanAir) {
+      fprintf(stderr,"old success masked replacement cancellation\n"); std::exit(80);
+    }
+    msiWait(1); run_worker(0); finish_air(); check_worker_idle();
+    assert(!gScanning && completions==done+1 && scan_generation()==2);
+    printf("rejoin case=%d old success preserved, cancelled replacement retried\n",scenario);
+    return;
+  }
+  const bool reopen=scenario==27;
+  if (reopen) run_worker(SHENG_WIFI_LINK_SETTLE_MS);
+  assert(!scan_channel(2412) && gScanning==kScanAir);
+  run_worker(0); finish_air();
+  const unsigned age=reopen ? 0 : SHENG_WIFI_HELD_MS;
+  run_worker(age);
+  scan_result row{};
+  assert(!dispatch(kScanResult,&row,sizeof row) && row.age_ms==age);
+  assert(dispatch(kScanResult,&row,sizeof row)==EIO && changes==1);
+  if (!reopen) {
+    run_worker(1);
+    assert(dispatch(kScanResult,&row,sizeof row)==EIO && changes==1);
+  }
+  assert(!scan_channel(5180) && gScanning==kScanAir);
+  const auto old=gAirTicket;
+  if (scenario!=22 && !reopen) run_worker(0);
+  if (scenario==23) save_scan();
+  static uint64_t held;
+  if (scenario==25) {
+    ev.scan_done=[] { held=nw_wifi_scan_completion_v1(); };
+    nw_wifi_set_events(&ev);
+  }
+  const bool success=scenario>=24 && !reopen;
+  if (scenario==24 || scenario==25) finish_air();
+  if (scenario==25) {
+    assert(held==old && gScanning==kScanAir);
+    ev.scan_done=on_scan_done; nw_wifi_set_events(&ev);
+  }
+  msiWait(1);
+  const auto before=signals;
+  if (scenario==26) {
+    finish_before_generation([] {
+      assert(gScanning==kScanAir && scan_generation()==1 && !menu(0));
+    });
+  } else if (scenario==29) {
+    // The marked success itself now has a stale callback ticket. Only the
+    // disconnect ACK has been replaced, not the actual channel history.
+    finish_before_generation([] {
+      const auto marked=gAirTicket;
+      assert(scan_generation()==1 && !menu(0));
+      assert(!scan_channel(2462) && gAirTicket!=marked);
+    });
+    assert(gScanning==kScanAir && completions==1 && scan_generation()==2);
+  } else assert(!menu(0));
+  assert(gMsiWake && signals==before+1);
+  // A scan while DISCONNECT owns the slot replaces the pending ACK but
+  // publishes no air request. The prior successful channel is still warm.
+  if (reopen) assert(!scan_channel(2462) && gAirTicket && gAirTicket!=old);
+  msiWait(1); run_worker(0);
+  assert(!menu('b') && gMsiWake && signals==before+2);
+  msiWait(1); run_worker(0); assoc_response(new_ap,0); port_state(1);
+  if (held) finish_scan(false,held);
+  if (scenario==23) deliver_scan();
+  check_success('b',2); check_worker_idle();
+  assert(!gScanning && completions==2 && scan_generation()==1u+success);
+  if (!success && !reopen) assert(dispatch(kScanResult,&row,sizeof row)==EIO && changes==1);
+  run_worker(SHENG_WIFI_LINK_SETTLE_MS-1);
+  assert(!scan_channel(5180) && gScanning==kScanDeferred);
+  const auto timer=deferred;
+  run_worker(1);
+  if (reopen) {
+    assert(!scan_channel(2412));
+    if (gScanning!=kScanDeferred) {
+      fprintf(stderr,"leave erased an earlier successful channel\n"); std::exit(79);
+    }
+  }
+  assert(!scan_channel(5180));
+  if (success) {
+    // A completed scan still protects the channel through 19999 ms.
+    if (gScanning!=kScanDeferred) {
+      fprintf(stderr,"successful scan lost its channel mark\n"); std::exit(78);
+    }
+    assert(deferred.at==timer.at);
+    run_worker(SHENG_WIFI_RESCAN_MS-SHENG_WIFI_LINK_SETTLE_MS-1);
+    assert(!scan_channel(5180) && gScanning==kScanDeferred);
+    run_worker(1); assert(!scan_channel(5180));
+  }
+  if (gScanning!=kScanAir) {
+    fprintf(stderr,"cancelled scan suppressed settled rejoin refresh\n"); std::exit(77);
+  }
+  const auto elapsed=static_cast<unsigned>(continuous_ms()-gLinkUpMs);
+  assert(elapsed==(success ? SHENG_WIFI_RESCAN_MS : SHENG_WIFI_LINK_SETTLE_MS));
+  assert(gAirTicket && gAirTicket!=old && gMsiWake && signals==before+3);
+  msiWait(1); run_worker(0);
+  if (!success) run_worker(2000);
+  assert(continuous_ms()>=timer.at);
+  timer.fn(nullptr,timer.arg);
+  assert(gScanning==kScanAir && completions==2);
+  finish_air(); check_worker_idle(); check_success('b',2);
+  assert(!gScanning && completions==3 && scan_generation()==2u+success);
+  assert(!dispatch(kScanResult,&row,sizeof row) && row.bssid[5]==99 && !row.age_ms);
+  assert(dispatch(kScanResult,&row,sizeof row)==EIO && changes==2);
+  printf("rejoin case=%d refresh_ms=%u done=%u updates=%u wakes=%u\n",
+         scenario,elapsed,completions,changes,signals-before);
+}

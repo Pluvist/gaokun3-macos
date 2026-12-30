@@ -1,0 +1,482 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Real worker, device dispatcher, packet input, TX queue and stop/restart paths.
+// Virtual clock, a single pump and one controlled IRQ producer. No hardware.
+#include <deque>
+#include <future>
+#include <thread>
+@HEADER@
+@FIRE@
+
+using u8 = uint8_t;
+using u16 = uint16_t;
+using __be16 = uint16_t;
+@READER@
+@RESULTS@
+namespace station {
+@STATE@
+}
+using station::NW_STA_UP;
+constexpr int IFF_NO_QUEUE = 1; // one host flag to select the direct transmit branch
+constexpr unsigned BITS_PER_LONG = sizeof(unsigned long) * 8;
+constexpr unsigned ETH_HLEN = 14, GFP_KERNEL = 0, CHECKSUM_NONE = 0;
+#define BIT(i) (1ul << (i))
+#define WARN_ON(c) (c)
+#define BUG_ON(c) assert(!(c))
+#define container_of(ptr, type, member) static_cast<type *>((ptr)->owner)
+void set_bit(unsigned i, unsigned long *p) { *p |= BIT(i); }
+bool test_bit(unsigned i, const unsigned long *p) { return *p & BIT(i); }
+bool test_and_clear_bit(unsigned i, unsigned long *p) {
+    bool old = test_bit(i, p);
+    *p &= ~BIT(i);
+    return old;
+}
+struct work_struct { void *owner; bool queued; };
+struct net_device;
+struct sk_buff {
+    net_device *dev;
+    unsigned truesize, queue_mapping, protocol, ip_summed, len;
+    u8 bytes[192], *data;
+    bool valid;
+};
+using sk_buff_head = std::deque<sk_buff *>;
+struct lx_netdev_tx {
+    work_struct work;
+    net_device *dev;
+    struct { unsigned purged, busy, dispatched, accepted, queue_full, peak_packets, peak_bytes; } stats;
+    unsigned active_queues, cursor, memory;
+    sk_buff_head queues[1];
+} tx;
+struct Ops {
+    int (*ndo_start_xmit)(sk_buff *, net_device *);
+    unsigned (*ndo_select_queue)(net_device *, sk_buff *, void *);
+} ops;
+struct net_device {
+    lx_netdev_tx *tx;
+    Ops *netdev_ops;
+    bool carrier, registered;
+    unsigned num_tx_queues, real_num_tx_queues, tx_queue_len, tx_memory_limit, tx_backlog;
+    unsigned needed_headroom, needed_tailroom, priv_flags, refs;
+    unsigned long stopped_queues;
+    struct { unsigned tx_dropped, rx_dropped; } stats;
+    void (*queue_wake)(net_device *);
+    int (*input)(net_device *, sk_buff *);
+} dev;
+unsigned allocated, freed, rx_drops;
+struct { unsigned state; } status{NW_STA_UP};
+struct {
+    void (*rx_packet)(void *, size_t, nw_packet_reader);
+    void (*rx)(const u8 *, size_t);
+} nw_events;
+bool boundary_lock;
+void lx_shared_spin_lock(bool *p) { assert(!*p); *p = true; }
+void lx_shared_spin_unlock(bool *p) { assert(*p); *p = false; }
+u64 lx_now_ns() { return nowNs(); }
+net_device *nw_cfg80211_primary() { return &dev; }
+bool netif_running(net_device *d) { return d->registered; }
+void dev_hold(net_device *d) { ++d->refs; }
+void dev_put(net_device *d) { assert(d->refs); --d->refs; }
+sk_buff *alloc_skb(unsigned size, int) {
+    auto *p = new sk_buff{};
+    assert(size <= sizeof p->bytes);
+    p->truesize = size;
+    p->data = p->bytes;
+    ++allocated;
+    return p;
+}
+void kfree_skb(sk_buff *p) { assert(p); ++freed; delete p; }
+bool skb_queue_empty(sk_buff_head *q) { return q->empty(); }
+void __skb_queue_head(sk_buff_head *q, sk_buff *p) { q->push_front(p); }
+void __skb_queue_tail(sk_buff_head *q, sk_buff *p) { q->push_back(p); }
+sk_buff *__skb_dequeue(sk_buff_head *q) {
+    if (q->empty()) return nullptr;
+    auto *p = q->front(); q->pop_front(); return p;
+}
+void skb_reserve(sk_buff *p, unsigned n) { p->data += n; }
+void *skb_put(sk_buff *p, unsigned n) { p->len += n; return p->data; }
+void skb_push(sk_buff *p, unsigned n) { p->data -= n; p->len += n; }
+void skb_reset_mac_header(sk_buff *) {}
+void skb_set_network_header(sk_buff *, int) {}
+bool skb_mac_header_was_set(sk_buff *p) { return p->valid; }
+unsigned skb_headroom(sk_buff *p) { return unsigned(p->data - p->bytes); }
+u8 *skb_mac_header(sk_buff *p) { return p->bytes; }
+int skb_linearize(sk_buff *) { return 0; }
+int skb_copy_bits(sk_buff *p, size_t off, void *dst, size_t len) {
+    memcpy(dst, p->data + off, len); return 0;
+}
+u16 get_unaligned(u16 *addr) { u16 x; memcpy(&x, addr, sizeof x); return x; }
+void netif_stop_subqueue(net_device *, u16);
+bool __netif_subqueue_stopped(const net_device *, u16);
+int system_bh_wq;
+work_struct transmit_work;
+bool queue_work(int, work_struct *w) {
+    bool idle = !w->queued;
+    w->queued = true;
+    return idle;
+}
+@NET@
+@PACKET@
+
+// One pass through the two modeled work items, after real IRQ dispatch.
+bool queuedWork() { return tx.work.queued || transmit_work.queued; }
+void flushWork() {
+    if (transmit_work.queued) { transmit_work.queued = false; transmit_run(&transmit_work); }
+    if (tx.work.queued) { tx.work.queued = false; tx_worker(&tx.work); }
+}
+void nw_wifi_control_poll() {}
+int nw_wifi_control_pending() { return 0; }
+void (*afterPump)();
+void nw_mainline_run() {
+    nw_mainline_poll();
+    if (afterPump) afterPump();
+}
+void wmi_stuck() {}
+bool g_hw;
+void receive_report() { assert(false); }
+void nw_wifi_link_state(char *, size_t) { assert(false); }
+@MODULE@
+
+constexpr uint32_t rx = 1, completion = 1u << 31;
+unsigned framesReady, received, sent, released, firstTry, signals, timeouts, clears, blocks, waits;
+bool holdRx, canSend, ready, registered, signalled, manual, prior, paused;
+unsigned budget, phase, firstDelay;
+void (*onRegister)(), (*onBlock)();
+void thread_wakeup(event_t p) {
+    assert(p == &gMsiWake);
+    ++signals;
+    if (registered) signalled = true;
+}
+int assert_wait_timeout(event_t p, int, unsigned ms, int) {
+    assert(p == &gMsiWake && !registered && ms && !boundary_lock);
+    registered = true; signalled = false; budget = ms; ++waits;
+    if (onRegister) onRegister();
+    return THREAD_WAITING;
+}
+void clear_wait(int thread, int result) {
+    assert(thread == current_thread() && result == THREAD_AWAKENED && registered);
+    registered = false; ++clears;
+}
+int writeFrame(void *payload, size_t off, void *dst, size_t n) {
+    assert(!off && n == 64);
+    memset(dst, *static_cast<u8 *>(payload), n);
+    return 0;
+}
+void release(void *payload) {
+    assert(*static_cast<u8 *>(payload) == released && !boundary_lock);
+    ++released;
+}
+int sendFrame(sk_buff *p, net_device *) {
+    if (!firstTry) firstTry = unsigned(sim.now);
+    if (!canSend) return NETDEV_TX_BUSY;
+    assert(p->data[0] == sent && sim.now == 119);
+    ++sent;
+    kfree_skb(p);
+    return NETDEV_TX_OK;
+}
+void receive(void *packet, size_t length, nw_packet_reader reader) {
+    u8 byte = 0;
+    assert(length == 64 && !reader(packet, 0, &byte, 1) && byte == 42);
+    ++received;
+}
+int handle(int irq, void *) {
+    if (irq == int(base + 31)) {
+        if (ready) { ready = false; canSend = true; netif_wake_subqueue(&dev, 0); }
+    } else {
+        assert(irq == int(base));
+        // The ring and the source of the next readiness interrupt are
+        // modeled. The actual packet delivery path takes over below.
+        if (holdRx) return 1;
+        while (framesReady) {
+            auto *p = alloc_skb(64, 0);
+            p->dev = &dev; p->bytes[0] = 42;
+            p->len = 64 - ETH_HLEN;
+            p->data += ETH_HLEN;
+            p->valid = --framesReady == 0;
+            assert(netif_rx(p) == (framesReady ? -EINVAL : 0));
+        }
+    }
+    return 1;
+}
+void thread_block(int) {
+    assert(registered && !queuedWork());
+    ++blocks;
+    if (manual) {
+        if (onBlock) onBlock();
+    } else if (++phase == 1) {
+        assert(budget == 1);
+        fire(1);
+    } else if (phase == 2) {
+        assert(sim.now == 100 && budget == 50);
+        assert(!lx_request_irq(base, handle, nullptr, 0, "rx", &dev));
+        assert(!lx_request_irq(base + 31, handle, nullptr, 0, "tx", &tx));
+        sim.now = 117;
+        static u8 payload[257];
+        holdRx = true; framesReady = 2;
+        fire(rx);
+        for (unsigned i = 0; i <= 256; ++i) {
+            payload[i] = u8(i);
+            int rc = nw_wifi_tx_packet(&payload[i], 64, writeFrame, release);
+            assert(rc == (i == 256 ? -ENOBUFS : 0));
+            if (!rc) gaokun_wifi_wake_irq();
+        }
+        assert(signals == 2);
+    } else if (phase == 3) {
+        assert(sim.now == 117 && budget == 33 && firstTry == 117);
+        assert(released == 256 && !sent && !tx_count && !tx_bytes && !received && !rx_drops && framesReady == 2);
+        assert(tx.stats.busy == 1 && dev.tx_backlog == 256 && dev.stopped_queues == 1 && !dev.refs);
+        sim.now = 118;
+        holdRx = false;
+        fire(rx);
+    } else if (phase == 4) {
+        assert(sim.now == 118 && budget == 32 && received == 1 && rx_drops == 1);
+        assert(!sent && dev.stopped_queues == 1 && dev.tx_backlog == 256);
+        sim.now = 119;
+        ready = true; framesReady = 1;
+        gaokun_wifi_wake_irq();
+        for (unsigned i = 0; i < 256; ++i) fire(rx | completion);
+        assert(signals == 4);
+    } else if (phase == 5) {
+        assert(sim.now == 119 && budget == 31);
+        assert(sent == 256 && received == 2 && "stalled TX or RX after completion");
+        assert(!tx.memory && !dev.tx_backlog && !dev.refs && !dev.stopped_queues);
+        assert(tx.stats.dispatched == 256 && tx.stats.accepted == 256 && !tx.stats.queue_full);
+        assert(!dev.stats.tx_dropped && allocated == freed);
+    } else {
+        assert(budget == 50 && signals == 4);
+        if (phase == 26) {
+            assert(sim.now == 1150 && gMsi.snapshot().fallbackPolls == 21);
+            running = false; registered = false; return;
+        }
+    }
+    if (!manual && phase <= 4) assert(signalled && "missing parked wake");
+    if (!signalled) { sim.now += budget; ++timeouts; }
+    registered = false;
+}
+
+// Pause only the test producer. The pump never waits for a clock tick
+// or a scheduler race to observe a particular interleaving.
+struct Publication {
+    std::promise<void> published, resume;
+    std::thread producer;
+};
+Publication *heldIrq;
+
+// Suspend the actual IRQ immediately before the wake RMW. The pump can
+// already see the publication, then must be able to park with kWaking alone.
+void beforeSignal() {
+    if (heldIrq) {
+        auto resume = heldIrq->resume.get_future();
+        heldIrq->published.set_value();
+        resume.wait();
+        return;
+    }
+    if (!paused) return;
+    paused = false;
+    const auto start = sim.now;
+    msiWait(50);
+    firstDelay = unsigned(sim.now - start);
+    assert(sim.now == start + (prior ? 50 : 0) && !registered && !gMsiWake);
+    const auto count = received;
+    nw_wifi_step();
+    assert(received == count + 1);
+    const auto after = sim.now;
+    msiWait(7);
+    assert(sim.now == after + 7 && !registered && !gMsiWake && "reservation alone blocked idle");
+}
+void mixed() {
+    // The registration hook runs before the arm CAS and the block hook
+    // runs after it. Reuse the same handler and exercise both event orders.
+    for (unsigned point = 0; point < 3; ++point) {
+        for (unsigned order = 0; order < 4; ++order) {
+            const auto now = sim.now;
+            const unsigned w = signals, t = timeouts, c = clears, r = received, b = blocks, a = waits;
+            auto notify = order == 0 ? +[] { fire(rx); } :
+                          order == 1 ? +[] { gaokun_wifi_wake_irq(); } :
+                          order == 2 ? +[] { fire(rx); gaokun_wifi_wake_irq(); } :
+                                       +[] { gaokun_wifi_wake_irq(); fire(rx); };
+            if (order != 1) framesReady = 1;
+            if (!point) notify();
+            if (point == 1) onRegister = notify;
+            if (point == 2) onBlock = notify;
+            msiWait(50);
+            onRegister = onBlock = nullptr;
+            assert(sim.now == now && timeouts == t && !registered && !gMsiWake);
+            assert(waits == a + (point != 0) && blocks == b + (point == 2) && clears == c + (point == 1));
+            assert(signals == w + (point == 2 || order == 1 || order == 3));
+            nw_wifi_step();
+            assert(received == r + (order != 1) && !gMsi.takePending());
+        }
+    }
+}
+// Drive GaokunAthRun.inc from a fresh attach through the real sleep
+// decision. Publish each vector *inside* assert_wait_timeout, before the
+// arm CAS. The IRQ returns only after lx_pump has dispatched the vector.
+// An early check alone misses this cut. A fallback sweep can otherwise
+// fake a successful delivery by calling every registered handler.
+unsigned slot, seen, coldReleased, coldAccepted, coldReported;
+u64 issuedAt, coldAt;
+
+// Only the mbuf, accounting and diagnostic boundaries are modeled.
+// The actual if_output decides whether to wake and who owns the packet.
+struct HostFrame { u8 data[64]; } coldFrame;
+using mbuf_t = HostFrame *;
+using ifnet_t = int;
+using errno_t = int;
+unsigned gTxRefused;
+ifnet_t gIf = 1;
+size_t mbuf_pkthdr_len(mbuf_t m) { return sizeof m->data; }
+size_t mbuf_len(mbuf_t m) { return sizeof m->data; }
+void *mbuf_data(mbuf_t m) { return m->data; }
+int mbuf_copydata(mbuf_t m, size_t off, size_t len, void *dst) {
+    assert(off <= sizeof m->data && len <= sizeof m->data - off);
+    memcpy(dst, m->data + off, len);
+    return 0;
+}
+void mbuf_freem(mbuf_t m) {
+    assert(m == &coldFrame && !boundary_lock && !coldReleased);
+    ++coldReleased;
+}
+void note_frame(const u8 *p, size_t n, bool out) { assert(p == coldFrame.data && n == 64 && out); }
+void note_packet(mbuf_t, size_t, nw_packet_reader, bool) { assert(false); }
+void log(int, const char *) { assert(false); }
+void ifnet_stat_increment_out(ifnet_t iface, unsigned n, uint32_t len, int err) {
+    assert(iface == gIf && n == 1 && len == 64 && !err);
+    ++coldReported;
+}
+@OUTPUT@
+
+int observe(int irq, void *) {
+    const uint32_t bit = 1u << (irq - int(base));
+    assert(!(seen & bit));
+    seen |= bit;
+    return 1;
+}
+void publishDuringRegistration() {
+    if (!gMsi.live() || slot == 32) return;
+    assert(registered && !gMsiWake && budget == 50 && !heldIrq && !seen);
+    if (!slot) {
+        for (unsigned i = 0; i < 32; ++i)
+            assert(!lx_request_irq(base + i, observe, nullptr, 0, "vector", &slot));
+    }
+    issuedAt = sim.now;
+    heldIrq = new Publication;
+    auto published = heldIrq->published.get_future();
+    const uint32_t bit = 1u << slot;
+    heldIrq->producer = std::thread([bit] { fire(bit); });
+    published.wait();
+    assert(registered && !gMsiWake);
+}
+void finishPublication() {
+    if (!heldIrq) return;
+    assert(!registered && !gMsiWake);
+    assert(sim.now == issuedAt + (prior ? 50 : 0) && "slept across pending registration");
+    assert(seen == (prior ? UINT32_MAX : 1u << slot) && "wrong vector or fallback sweep");
+    assert(gMsi.snapshot().fallbackPolls == (prior ? slot + 1 : 0));
+    seen = 0;
+    heldIrq->resume.set_value();
+    heldIrq->producer.join();
+    delete heldIrq;
+    heldIrq = nullptr;
+    assert(gMsiWake == 1 && !gMsi.takePending());
+    ++slot;
+}
+void blockDuringRegistrationTest() {
+    if (!gMsi.live()) {
+        assert(budget == 1);
+        fire(rx);
+    } else if (slot < 32) {
+        assert(prior && "slept across pending registration");
+        // The unmodified worker times out and performs a sweep.
+    } else if (!coldAt) {
+        // A single ordinary TX follows complete idle, without an MSI
+        // or a second request to rescue an omitted wake.
+        assert(budget == 50 && !queuedWork() && !tx_count && !dev.tx_backlog);
+        sim.now += 17;
+        coldAt = sim.now;
+        coldFrame.data[0] = 42;
+        ops.ndo_start_xmit = +[](sk_buff *p, net_device *) {
+            assert(sim.now == coldAt && p->data[0] == 42 && !coldAccepted);
+            ++coldAccepted;
+            kfree_skb(p);
+            return NETDEV_TX_OK;
+        };
+        assert(!if_output(gIf, &coldFrame));
+        assert(coldReported == 1 && !gTxRefused && !coldReleased && tx_count == 1);
+        assert(signalled && "missing isolated TX wake");
+    } else {
+        assert(coldAccepted == 1 && coldReleased == 1 && sim.now == coldAt && budget == 33);
+        assert(!seen && allocated == freed && !dev.refs && !dev.tx_backlog && !tx_count);
+        running = false;
+        gaokun_wifi_wake_irq();
+    }
+}
+void registrationRace() {
+    const unsigned c = clears, b = blocks, t = timeouts, w = signals;
+    installed = nullptr;
+    gMsi = {}; gMsiWake = 0;
+    sim.now += 100;
+    onRegister = publishDuringRegistration;
+    onBlock = blockDuringRegistrationTest;
+    afterPump = finishPublication;
+    run();
+    onRegister = onBlock = afterPump = nullptr;
+    assert(slot == 32 && !heldIrq && !registered && gMsi.snapshot().count == 33);
+    assert(clears == c + (prior ? 0 : 32) && blocks == b + (prior ? 32 : 0) + 3);
+    assert(timeouts == t + (prior ? 32 : 0) && signals == w + 4);
+    assert(gMsi.snapshot().state == gaokun_wifi_msi::Quiesced);
+    for (unsigned i = 0; i < 32; ++i) lx_free_irq(base + i, &slot);
+    std::printf("PASS during_registration=%u cancelled=%u unexpected_timeouts=%u "
+                "fallback_sweeps=%u isolated_tx_lag_ms=%u\n",
+                slot, clears - c, timeouts - t, gMsi.snapshot().fallbackPolls, unsigned(sim.now - coldAt));
+}
+} // namespace
+
+int main(int argc, char **) {
+    prior = argc == 2;
+    gMsiDbi.va = fakeDbi; nw_board = &board; nw_wifi_stats.stage = 4;
+    dev.tx = &tx; tx.dev = &dev; tx.work.owner = &tx; dev.netdev_ops = &ops;
+    dev.num_tx_queues = dev.real_num_tx_queues = 1;
+    dev.carrier = dev.registered = true;
+    dev.tx_queue_len = 256; dev.tx_memory_limit = 512 * 1024; dev.priv_flags = IFF_NO_QUEUE;
+    dev.input = input; nw_events.rx_packet = receive; ops.ndo_start_xmit = sendFrame;
+    run();
+    assert(phase == 26 && signals == 5 && timeouts == 21 && masks == 1 && !registered);
+    assert(gMsi.snapshot().state == gaokun_wifi_msi::Quiesced);
+    running = manual = true; gMsi = {}; gMsiWake = 0;
+    assert(gMsi.beginAttach() && gMsi.finishAttach(0));
+    fire(rx); msiWait(1); nw_wifi_step();
+    mixed();
+    // Disabled strict handlers retain work without making the pump spin.
+    unsigned held = 0;
+    assert(!lx_request_irq(base, +[](int, void *id) {
+        ++*static_cast<unsigned *>(id); return 1;
+    }, nullptr, 0, "mhi", &held));
+    lx_disable_irq(base);
+    fire(rx); msiWait(50); nw_wifi_step();
+    assert(!held && nw_wifi_wait_ms(1000) == 1000);
+    lx_enable_irq(base);
+    assert(!nw_wifi_wait_ms(1000));
+    nw_wifi_step();
+    assert(held == 1);
+    lx_free_irq(base, &held);
+    framesReady = 1; paused = true; fire(rx);
+    assert(!paused && gMsiWake == 1);
+    msiWait(50);
+    // A completed, still-undispatched batch suppresses its second signal.
+    // Re-entering wait here is a defensive check outside the normal loop.
+    framesReady = 1; fire(rx); msiWait(50);
+    const auto start = sim.now;
+    const auto count = received;
+    onRegister = [] { fire(rx | completion); };
+    msiWait(50);
+    onRegister = nullptr;
+    const unsigned secondDelay = unsigned(sim.now - start);
+    assert(sim.now == start + (prior ? 50 : 0) && !gMsiWake && !registered);
+    nw_wifi_step();
+    assert(received == count + 1 && !gMsi.takePending() && allocated == freed);
+    assert(firstDelay == secondDelay);
+    lx_free_irq(base, &dev); lx_free_irq(base + 31, &tx);
+    registrationRace();
+    std::printf("PASS mixed=12 pending_delay_ms=%u+%u TX=%u/256 busy=%u "
+                "RX_valid=2 RX_rejected=1 first_tx_ms=%u idle_sweeps_per_s=20\n",
+                firstDelay, secondDelay, sent, tx.stats.busy, firstTry - 117);
+}

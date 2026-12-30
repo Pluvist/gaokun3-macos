@@ -1,0 +1,4494 @@
+{
+ "restore": [
+  "firmware/a660_gmu.bin",
+  "firmware/a660_sqe.fw",
+  "firmware/qcdxkmsuc8280.mbn",
+  "firmware/qcvss8280.mbn",
+  "firmware/wcn6855/amss.bin",
+  "firmware/wcn6855/board-2.bin",
+  "firmware/wcn6855/m3.bin",
+  "firmware/wcn6855/regdb.bin",
+  "tests/fixtures/iris/h264-4.au",
+  "tests/fixtures/iris/h264.au",
+  "tests/fixtures/iris/hevc-4.au",
+  "tests/fixtures/iris/hevc.au",
+  "tests/fixtures/iris/main10-4.au",
+  "tests/fixtures/iris/main10.au"
+ ],
+ "sha": "9b1aa9b2aa1e3e6f06352756d704c0858563242e",
+ "source": {
+  ".gitattributes": [
+   "b1156170737e856eb224bac141f0a4f55e4ada3b3520592ecc8c4f331c19a76e",
+   "100644"
+  ],
+  ".gitignore": [
+   "5c9ab68047cdce4a06b898d96796b53d1c453c80b85b080803fd009169a7f764",
+   "100644"
+  ],
+  "LICENSE": [
+   "b52af1aad1259d55235f5e3da4eb952dcb91902f2abad4713a342a76278c29a3",
+   "100644"
+  ],
+  "Makefile": [
+   "4e12181d717d051b92fde3fe4de15a169ec4837d9a83aa56817432d38dce037f",
+   "100644"
+  ],
+  "NOTICE": [
+   "0568107d7b23a0ce0b8d0211004e77361c187e4712458aab414e9ddf32f98e60",
+   "100644"
+  ],
+  "README.md": [
+   "556968991cdee7942a9815607a22b050030ae4a236f0cd31d7738edd7ec11cab",
+   "100644"
+  ],
+  "REPRODUCE.md": [
+   "1bda8f21ce00a4b9929134e94f4a948017a8e848f9a84f26bdee65db1c687eb4",
+   "100644"
+  ],
+  "STATUS.md": [
+   "c23a39630ea2b724f34de606ffbb9f9e034c41615432aabfb64a38ade22d0c63",
+   "100644"
+  ],
+  "UBWC_PERPROC_PT.md": [
+   "01288e5da19590f2baf2abe6c4a46c0cda06336e357901e13af1d68ad43f2fbf",
+   "100644"
+  ],
+  "board/D30-Screen.sha256": [
+   "1e7215c6463f1d1f23cefb8c546d456afbc30eefeac7f5cbfb86e9a2d35c5d54",
+   "100644"
+  ],
+  "board/D30-Screen.toml": [
+   "40ad0b8e9764c59257c5967477ed5627ccfc5ba0ba1202c4c7580d8250c52020",
+   "100644"
+  ],
+  "board/a690-live.json": [
+   "a27f037335cacb480567c76d3bda42f90229fd0d65b4afe8db3721900b761edf",
+   "100644"
+  ],
+  "board/a690-msm.json": [
+   "0dda9615d11f40a308a7afc19101495dfc2556d817f024bdd00041bf82781993",
+   "100644"
+  ],
+  "board/gaokun3.json": [
+   "5409dec2af10f1bde047445b7e64adabb0e50b5d024e8667e0fcdf96e70c2f98",
+   "100644"
+  ],
+  "board/gaokun3/AUDIO.md": [
+   "29dc897a0a18a9d575492c0a1b51132b3ad936d0e590763097e9972504dcf567",
+   "100644"
+  ],
+  "board/gaokun3/BLUETOOTH.md": [
+   "cc5ae1c39f3416ddbed483dc783000407b65cd80def500e0853d28ac090b7650",
+   "100644"
+  ],
+  "board/gaokun3/SYSTEM_KEYCHAIN.md": [
+   "25b557c8580157b9e6814fc0c9ec7d98ef1a8d1ab28df26c825ae500655eeef5",
+   "100644"
+  ],
+  "board/gaokun3/VIDEO.md": [
+   "35f2d61fb403c8a63d3ef0e9e1a0b98ef5d079cdd87ca7ef1cded9106d019ff0",
+   "100644"
+  ],
+  "board/gaokun3/bluetooth/BlueTool.c": [
+   "48f0bf85930a292b64a715305710dc1c9c51cad6b379878e4e34dffa14599fc9",
+   "100644"
+  ],
+  "board/gaokun3/bluetooth/device.h": [
+   "1f3fbc36cab5727b68a0c5fb91fada5fe946eee96dbd275038d28ee0fa8a3f0b",
+   "100644"
+  ],
+  "board/gaokun3/bluetooth/lifecycle.h": [
+   "b527a683a0aea5764cf3fa631e6f1bb54638cd5298770b5f9747c7341abedb78",
+   "100644"
+  ],
+  "board/gaokun3/bluetooth/owner.h": [
+   "fb661feec132f7b039c85212e8f0f6b998cf4ccf964cc7e24b4960136f773dd3",
+   "100644"
+  ],
+  "board/gaokun3/bluetooth/standby.h": [
+   "abe571c64e22a2117d301e555d548198ea808021ad038bd5fc40528ddce69063",
+   "100644"
+  ],
+  "board/gaokun3/board.toml": [
+   "cbccdb9d18b0f06baad4386f84315d82fa2bd835599917022191581e2044dde5",
+   "100644"
+  ],
+  "board/gaokun3/configs/gaokun3_macos_defconfig": [
+   "6a89c79ada266557bcc8b037c81e7ee36585519f955f8421e6ad6a5df8deb064",
+   "100644"
+  ],
+  "board/gaokun3/configs/rework-daily.args": [
+   "6f93e526951e860201722ff0fb623fbdb454326c7f72a9f6ec6262cbb55c3d61",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunDpuBackend.h": [
+   "0a41b7881cee716ac1984743176ff6955ceada00efdd07178366f567d5c9f362",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunDpuFlip.h": [
+   "f6783c9f8ee4422d098af2f213357090b32351b9114b7efbb1ab63e416f5aed6",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunDpuPacked.h": [
+   "4cb3fb954678f34b2a6e8b1bfd845064bc29555de215132b752d12be8c40a7ec",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunDpuProbe.h": [
+   "71a49aca089eed06b08eec07f64efe1c89396ecf6fd42bffe112cf16fc82a3d8",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunDpuRefresh.h": [
+   "53e93ad4507ea6d969080244e5eb72e790aadf9059428099f5682d579ee93178",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunDpuRoute.h": [
+   "b688a3222b295adcc776d3d3d4807f84da6a5a314587b958fdb082e2d2015adc",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunDpuUbwcRot.h": [
+   "1f0d362caaf4e2cf257ce5e85623f34fe2ead181e34ba42e44436ace21077c10",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunDsiProbe.h": [
+   "a90c224f39b9db166c8fa4fef6592dd8b037c224e19243d589375df713ba3050",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunLandscape.h": [
+   "d1cacc35a486c9b10d1b2627bcaab25b3e83f962b1b39dcc63ea6dde955b1173",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunPanelMode.h": [
+   "f39684024734ad0727e8b6393176f77b91afcf25f3903415a99c1f522dc7cc91",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunPanelRate.h": [
+   "5425c1a603e8bd590c7756a7dbd28ce46a8808dd79f3e509b6dee8260e3fabec",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunParallel.h": [
+   "081ed6192a7c855e09eece70f3ee00afdfa58c99430b09c684c7a682dc70cdff",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunScale.h": [
+   "cc93012e9f28aae00976d893b0a645e8809b248fcb1d76011bc6f7b6f0bd1981",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunScanout.h": [
+   "3f4b84af34eacd35f5e8c9ea584524143eb1d51cbff5a21aa3fdbf54a67582b9",
+   "100644"
+  ],
+  "board/gaokun3/display/GaokunSwapDispatch.h": [
+   "2e7eac775e63c5bf327757192adca3c3a18482771de575178a04c6fea1194fd7",
+   "100644"
+  ],
+  "board/gaokun3/display/dcvs-fence-complete.patch": [
+   "387879825dd322a085af2d27b7e5f756de41a1bc74e7998dfd16220089070b15",
+   "100644"
+  ],
+  "board/gaokun3/display/frame-trace.patch": [
+   "21425ccde71b477fcb658e883ea425ed39c8ab9a97f98a079d4a9aff3b976587",
+   "100644"
+  ],
+  "board/gaokun3/display/gpu-fence.patch": [
+   "85bd850a696cc5e6da79dad93eed3e5c9bb9357657f305a8f2e10162ee10795d",
+   "100644"
+  ],
+  "board/gaokun3/display/hw-color.patch": [
+   "52d7a050ae5066bf960b1de0aaae4726a09ee8dd506d382a07a2e6aa31ab819e",
+   "100644"
+  ],
+  "board/gaokun3/display/interrupt-wake.patch": [
+   "d0d513a6099c77b70e931a4e40d388751844cc30d0d1dc0e158b55db4022b2b3",
+   "100644"
+  ],
+  "board/gaokun3/display/landscape.patch": [
+   "c09be7bc198c016ed74382226e9522b8e6728e477381db9bd98c5eef600f8039",
+   "100644"
+  ],
+  "board/gaokun3/display/live-rotate.patch": [
+   "4df5068d8df883a085cdb04098e5657bdac0cf7ddf2beb81740d7fdd40ae70fb",
+   "100644"
+  ],
+  "board/gaokun3/display/parallel-present.patch": [
+   "2db1c92c3baf93830a45d17882d200bb7b70252103a54bd19aa1b925de8ccc17",
+   "100644"
+  ],
+  "board/gaokun3/display/producer-fence.patch": [
+   "8cf624f0755b99244af974d0569ee698122ad25c90eb173d446129fd13b55c45",
+   "100644"
+  ],
+  "board/gaokun3/display/scale.patch": [
+   "abb289d1921c5ffce0f51d412954f08f122a09f98071c9405df534fcf4b2782a",
+   "100644"
+  ],
+  "board/gaokun3/display/swap-dispatch.patch": [
+   "99be333ce96fac222415884eaee42f7c8ef626f2b2a7332d1a00d2ccec84bdb0",
+   "100644"
+  ],
+  "board/gaokun3/dts/gaokun3.dts": [
+   "0761ca20db69e308e5b68e819a74612fd2da33a91b209a80d2ab5bce3e2b1704",
+   "100644"
+  ],
+  "board/gaokun3/feeds.toml": [
+   "94132a053b79d18ebd76c1535bf0aa37962b836818431304eae26235b7e1c63b",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraGrid.h": [
+   "772df9c70ad6b0a3e682bbfc93aef5e199bd40f6b5a5ebbeec39979e88341ae5",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraIsp.h": [
+   "e26832d6daece963c5eb084f453368f8325f0b52573c9ec541e4a36edbe2d175",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraIspData.inc": [
+   "9db90ba17e46be92a9f970174904560d692cc19401495a67dbdea296399c3035",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraIspHistory.h": [
+   "56af6cf11f5dba41b3c8f31182c6158a2ed17f5f76e9f8b8af6404e0b7a09786",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraNv12.h": [
+   "dfe826fce8f353c81f2caf1bb8d27e1c34e53ce67dcb111dc8bf9f9f33fe8e8f",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraPipeline.h": [
+   "daa2bc541b4066ead4d3cf5c1da91731da763777d8dfc846b9912a81b491a85a",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraRaw.h": [
+   "6acaa68d35075930bff1ea4bc53c685f709d59b152e4720d96c21fb15204a1bf",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraRawCapture.h": [
+   "8f4dd96d14017fc0ef0b90f5a0cbaeabd3f9b16d96f2279baa1f78b7e68eb2d1",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraRawRoute.h": [
+   "c37900a170c0b8f3a45a86342b80154f6f8c79c75d0a28440140b7480f49acaa",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraRdiBuffer.h": [
+   "4b57fda48fa746c1c4b5475c6674aa530dad8a0347b7df4245214038e7bd817a",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraSensor.h": [
+   "9ce2081822fc0027867406265d5ba5eb7ccb05f5d0112845cae92bf3f0f8f73e",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraSession.h": [
+   "0adc0348e49e54e347dddf13bddcac2af00670d3544ab0f47df8714669753953",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraSlotOwner.h": [
+   "79e45b745e37a6ed1b7ae78c3294e9359f37331d51a21320f5e91f80c7b434f8",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/CameraSlots.h": [
+   "e0fe31dfcf0057ca2609e823c85953c8c7810fff4740ff4e358b29b1e5f51819",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/GaokunCciAdapter.h": [
+   "9468c92e1fe8346592701686f9772ee9501a016521b131f8ae61306e3f5179d3",
+   "100644"
+  ],
+  "board/gaokun3/native/Camera/GaokunCciIntegration.cpp": [
+   "4f589e78878a9e091c744f2623e63553097436bcfc8a4b5571a2c24ee1f595e6",
+   "100644"
+  ],
+  "board/gaokun3/native/Cdsp/GaokunFastRpc.h": [
+   "9312a13802f564828fa350dae91e1ff3f1bf4fbdc64536f9c8efea5cd56e14f2",
+   "100644"
+  ],
+  "board/gaokun3/native/Cdsp/SmqInvoke.h": [
+   "e3cb0af208433e62c827871f64389fdebf245f0cf3e299e7b4c75af644e2dcf1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdsp.cpp": [
+   "33ee0dd4d908928f03fd3355583df3a595464b318d516ca68053b4c08cafddc1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspBoard.h": [
+   "0814b78fe8aa818b1df0ae5489c1e85fb87c8c444a7a2dff2c320a29ce373c12",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspCapture.h": [
+   "6a1ad44d3b7bdc21ede7ef47dbbcb63893c35aa7f43f6c5b1fafee482bb67b8b",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspClocks.h": [
+   "f27eb6d0cbeb892d3e4ac17e02f17c8d28298eb3d4ab981e35c1b7316eec56b5",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspDma.h": [
+   "296aba0804599f64eb2f08fed61c95c45e8f3e87cd3eb6eb99a69f32a8c61b89",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspGraph.h": [
+   "d31fb22d24b93caae0fe38e5bfc89a5cbf000a3dc9f370e5440bc95c9c8a84e4",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspInput.inc": [
+   "7af806015341a505ff174804073828eb63a41a10399c66e5021cd27935215d80",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspOutput.inc": [
+   "3a7b94c04fe5bda07c5e79a1fce82a9914f33b8bdb16e19a844fb4fb445aac6a",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspPcm.h": [
+   "0c5acadb0518e8f31516bbd0a47c758c920c5691b61f08bf5ee5c1a70774455d",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspPlayback.inc": [
+   "1b6454a6d00d374f3279e510d8d43da94206984c0aa2aa299467c59e2150ed52",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspSafe.h": [
+   "b7275ec109e063339397f5c21f0cd8eac06b77f88e95652621618b3325f0c542",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspSpeaker.inc": [
+   "253f81964c5328a29dfab8fc3b3bf5be41a16ce213ce6bc752fb1852c9ecfb7c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspStream.h": [
+   "bc032c0ed773801f629b735e0fc0f841f8670046e155dbef0e0b2f9753199337",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAdspSwr.h": [
+   "29447272d256b1eb64396ab227a85cd092f49e87bba3f2c0675c2be4fe721635",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAppleSmc.cpp": [
+   "d3a8ddeae3e341f506da31dab471acd82a9ab131157deec2e543b850de877d6e",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAppleSmcProto.h": [
+   "fa8e8d5aa1e8c655e5dd87993221b4d285a1110d583f9fb156855aa9fe26cb8b",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAth11k.inc": [
+   "0af99d1509d2ac1e02f0964cb554485bb19c8720a7493ca8d28b799e702786a1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAthDma.h": [
+   "254267c310ae982e00b3705416e13b6f9fc1986a3fa70f92a18da994d6201a3d",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAthRun.inc": [
+   "c18e710e04d490c35de7147026f1ecf0e1460af3a516e156b2c4d17f38bc8a95",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAthWorker.inc": [
+   "dfef13d72d01af2ea3ee4b499d6a019b732e7e984a68a45e1803b02cfbf495a2",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAudioReach.h": [
+   "fa3d773199ca43c4a14d344cda1dfaa2c92f88534e5dbb43636dee97eec224b3",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunAudioSurvey.h": [
+   "4d9dd98bb5622905f46c909bf2e13ba8eb5698246ea5e9948a362ce74062626c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBacklightLevels.h": [
+   "bc5becd7ec71df2ea7496e11b13451fe815929df894ae283058044402b2af5d5",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBacklightSysctl.c": [
+   "b864364888cc121abfd641f879428d9ad06a59538c9cd4b3bf4c5cc08f092d4b",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBatteryEstimate.h": [
+   "36e4cab5ca0a560e47a1e3158923ffbda059b293c4ab07af0f32179de900f6bc",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBoardHid.cpp": [
+   "59cc41b5b0d49f1ebe3c414426420204752a304b6fd8c4d10cc3c4d7a6cfd7f6",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBootArgs.h": [
+   "ae67db7c00646ea9a4d7cd3dcbb6303ac1b350952f14d6f3dc25f9c9f37114c3",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBootLog.h": [
+   "7e4eba11755afac99018f87b0c014ab3426891864d0e4fccbb87594b9b3e8799",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBootMedia.cpp": [
+   "9f742783d7864a3175ae6741de114ee6158f1f8a9e7aefe145160f8726cc0839",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBtCore.h": [
+   "0d5906f6b5cc37009d85b366b7e6ec1de3db74a5a2fc839a5d2bd7fe35ae1925",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBtHci.h": [
+   "4d14254c79d85ee050dd9127874b2c376925f4d5eb80dc72c65951cb5e0e7ac1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBtIbs.h": [
+   "19c67d7c8685cb64eca35ea379b2f10f5aecf6fca93e566abcfd87c0ee9348fa",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBtLoop.h": [
+   "257fedcdea008ea3660099af658831476664e5ff8028879fc648ab7497f54455",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBtPower.h": [
+   "c571e223fea761faa19761f493cefe57e13ff829ba9b4276f7e016918dc17398",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBtProbe.h": [
+   "2530dc4953c4bd363712e18476deb435de893b08c603470693cdc06712491300",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBtQca.h": [
+   "5f129c0e2d5b7e01d374b75b292755a85a585f925b9d0536eb72589dfc8217eb",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBtSession.inc": [
+   "caf9c712b861325e480d4a0aa3f895ab8efc7bf8d282178a8d3fdec2c0b94ee0",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunBtTty.h": [
+   "1a4639e4b73eb9aaf7a88dc289696c028fd0c894451030ff34693437d753cf37",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunCold.cpp": [
+   "0b6af31f881a6440d6d2d0dbfe1c89c42134c14e62818b25d09674cfe0b70395",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunCover.cpp": [
+   "4324549a43c108afd0ab234f1dee2a06dd024fe3064d7cbb73ede239e84c550e",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunCoverPhy.cpp": [
+   "4fc59a97a197682eabdbc9768848ebdd304db18a1846a29b0d028895c82e7e38",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunCpu8.h": [
+   "74ad83b573e5c8ebd070502ff692bf67b416679456a22810f99fa5144d734ddf",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunCpu8.inc": [
+   "e3c82fef88ec419b3be77c3f3d8cedbe25a0cee88a85aead1458f6eb5d28cab2",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunData.cpp": [
+   "fd089cad89809d0f0d539f73cb514068306f337026f8b9d636bab4c4034179d6",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDigitizer.h": [
+   "c248d14ead41c6c097a44b38d291201e3c7e9a86fd518f674a568693335f8b09",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpAux.h": [
+   "d32e720c916246bb500af5143a8e2fb8625059648e1ff1596d4db7ecf4b9e029",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpDisplay.cpp": [
+   "4273a97839c1191d670f73f44468b84d9f7f8ea7231db51818c394acef2f1173",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpDisplay.h": [
+   "f9aa71694f0f231bb536e53f3fb79c30eb69f7d6215e161cec03a5ed5df5be56",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpDpu.cpp": [
+   "ee39ce04616fac0601edaa79c66f2ebc1b5be626055f75971283d1a2522481cf",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpDpu.h": [
+   "e2d586e6869f871b44487a38d024761a8c0632fb74a38c9abf5484ab0ad465ae",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpExtController.cpp": [
+   "aae2760cfff7c8c46702635df593a1ac92f417af4d815f5f492e56fde05de8a9",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpExtController.h": [
+   "3cff281083ffa43b0b26136ff4e581ffce5fff16af39870b624ba0e60f0621c5",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpGlue.cpp": [
+   "19d8f3e1428814c6c1e3649ecd7d62ada3d1bd0b12b39b3a44fee86121775f54",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpGlue.h": [
+   "bbf97dda701e1f0cbf65c27d7b113c224546914551ed6108de9ba4d660f60eb9",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpHotplug.cpp": [
+   "be41fa397b71119ec2bf45010c13a4c36fc547fee168f32bc8ecf7d18a7a5036",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpHotplug.h": [
+   "8f74bc4e66e86a7658d9da4009920e351cb5be93fca3076f7e15ce98f8b23ca7",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpLink.cpp": [
+   "e5364b766d85866b636667b0cd080813408f167e9dbab64cf167e9e193324ce1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpLink.h": [
+   "2424cfb7bd35dbf41b3267be0b63de238bcaf838ced74b98787351386a364720",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpMainlink.cpp": [
+   "848941cde4460f753bb8a940566e161b04293bcc8738700e730d590519aa2dc3",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpMainlink.h": [
+   "f4515e60000cec51d88e4cf94f6bc7158ef88ea2d66c050070a1d856db172ebf",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpOwnership.h": [
+   "8261ebd83c6ef738c4970c5791f77af55fc1d6138b74a76acd8ff586d0200522",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpPort.h": [
+   "51c10db53c49002fb58424fe9ecaa1bd4276c66cad2aa05ab200ddfabd4b78c3",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpProbe.cpp": [
+   "68f93093fa6760e5ffa47b68da2272d40b27ed5d6a7af7458b48a97c007f221c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpProbe.h": [
+   "5047de3a53161ac2f48fffc2026abb1ed29cae2e58bfe61814dbad1983865e2e",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpProvider.cpp": [
+   "053b21aac319e7f6ce608980236a250d3dffafc316b16e881fb26400bf857bd1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpProvider.h": [
+   "36a6cd2c1212f8d39f2d35a27890308f3dc1d641404399bce1b498fcbd665f74",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpRegs.h": [
+   "149b6f18c18c7f5d923a5606636a20833a094ebe4d629507b6da956552f76d9a",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpSbu.h": [
+   "4fb7114394cb5701edbbc8f44345e24d3317c61570528949c99bea2b7c071804",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpSession.cpp": [
+   "a203246184788ba9872f9fdfe1b3284e32ca9a59a9f59d99ca229809f32ce6bf",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpSession.h": [
+   "9901c58af5eb7154fb78195986cb43f087b93db783772e1b0761b69fb7a2aebf",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpStream.cpp": [
+   "42ec6de0ccfed7638656d53d7a698ece4473dcca5321b82739ae9cbc44a27ef9",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpStream.h": [
+   "fc452eeaebb9a335829d4e06f3e1f78018ea7a91f778fb8904c708ff7a4e7bad",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpVideo.cpp": [
+   "5c222796f7dff76b41b18c3388154b449f02422297a7b90396a5ff32b47c1f52",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpVideo.h": [
+   "59a2044ddf43410bd9d463668aa057adbf0390e166d250ac2b1c2238203e29fb",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpuPcc.cpp": [
+   "e67e6768e01d068214a85a9de863ca297beca46968c70bfb047dd4bcaa79688f",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunDpuPcc.h": [
+   "03e41a52792ed446c50ae3ffa25b8decfdae4c980be3d61bfeeb2c722bc2fb3b",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunEcBus.h": [
+   "0d051ebff7686f3fae9235d3da5d5cd84c46945f0b41b83c8a5981b30a025788",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunEcSmartCharge.h": [
+   "5f402c4d961e8498ae9adc35a43e30e9375d97d1361093435cb9bae9b17f81be",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunEpss.h": [
+   "34d2098c0569a1e653d4fb27d45847ddb7883da414ebe5312a521d52355a48ec",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunEpssPolicy.h": [
+   "316b5cb4f864e24ee34f51cf0bb6c607ab0a160f7272eeb4174cf0492714bcf5",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunFirmwareFile.h": [
+   "d69415c8cea86b0198e12c88f1eea6bdee2cd5a107f6f447d3867463c2713f8c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunFrameTraceBridge.cpp": [
+   "b409ae2e889d3edcc6c35a331b6a94aaa42abea5e507c93a2436f671b9c261e5",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunGeniSpi.h": [
+   "8ac8fabfb058b3b82acbdf21119ebf50d826ef9451046efd43f34ab872833619",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunGeniUart.h": [
+   "c2e4d4513944675e0150e6807e8e956577825b1c21998336163d57048d69a671",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunHidSensors.cpp": [
+   "41157b9c7370eb07f30660d99b88e43a2311923e5c0009f97f78265e83887795",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunHidSensorsModel.h": [
+   "13c5b95444500cfa7f6fcd682e919227f0d44f0cdee78124bf71ca05702c48ba",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunHidStartup.h": [
+   "46c22a4bcbf631db793b52a0455fbb87e32b949fcadbebaa9336d8e331ff3783",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunIpcc.cpp": [
+   "a724fe25f25df86ae11f7068d269206b1a531379da8ebff217ff2e0d7c8f1d54",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunIpcc.h": [
+   "f408df5e2b7a5f6f287ee8ea5ed10509faf99ad195b9af900a418bec3cd06baa",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunIsaEmu.cpp": [
+   "022d00b0e3d9ed0003e621df735edbc1c719748da525f70e621ea18b6ebba6f0",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunIsaEmuOps.h": [
+   "dee3a9ce995f4d1344939796be6edf7dc7876efe66433ffa85f43e05e8bbab0c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunLidStandby.h": [
+   "dce6ede0032445a7e16cfaa8e185710fb967f088790271e54d48f9a33b38070e",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunMediaRoutes.h": [
+   "d7426b9017bb798c522c6cdb8b582baf207e2191ca9e90a4778e2766e7378e5c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunMhiBoot.h": [
+   "ad1389cc431305a52b52b1955241e492e2d9f74dbb40157f141331e389945af8",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunMicBias.h": [
+   "dc64df774341b634f3dd72d542bb0b80a595b3294e34d0fb33b56028a4e80333",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunMicBias.inc": [
+   "9e628f059199c57f116233c576addced5da7c9628493c941021d23c0796c5f62",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunMicInput.h": [
+   "747a04fdfc11a19ed3811f182f41aab8c863788dde1b39f72d782858291a4c2c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunMicService.inc": [
+   "28d46dfa22c69b6abd32dac06e040631796924036f0aa54b2c45d41c8947c893",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunMpCheck.cpp": [
+   "9e27d46b0aa6a32e88f52ed671d6943b24de0815ade9e7c255fa4161a549e88f",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunMpProof.inc": [
+   "aa27171440efa887500257a2d2ae6824eb60561ab7534ce4c3f7235c62c104a4",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunNvme.cpp": [
+   "8119644809b6f12c0e78072f8af0d24126b771b5baa0d2a73492b7e22bfad048",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunNvme.h": [
+   "d0418af8e5634ff2eb13b6cae763281ea9728414792f95fa3dd7e56c73bf8227",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunNvmeBlock.h": [
+   "bbf4bfc0fd66c55b99cafe071d2926d41c7e4e189577773f55fc84e4a97dfa59",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunNvmeGpt.h": [
+   "784d5a6309bcc8d95e8623f452ffd0ea822b962792aa3ffb5e1d411d51ffb572",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunNvmeSmart.h": [
+   "793ada3ff908b9e7ae301a5b5d927abf5d9fd8a4fd342ede5b5d833a7fa01d70",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunNvmeSmmu.h": [
+   "0ed014bc54e884773c26494c031711545e5efebd6306d41d30296df6f25b833c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunParallel.cpp": [
+   "c4694e5012b9e47e96d588c107829d7d457cfd520630163a39611c2000c8aec5",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPas.inc": [
+   "3df5a633117481d6b37ad4c4902fd83096aad7eb5bbce6b8dfab9db49e6b523e",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPen.inc": [
+   "4c81b2a4f77b9fda977647f02f133f93d46852b6e5f2691e8e978ccfce362551",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenFusion.h": [
+   "5cf5f2a1fc0dff70f9a503cb9762dc4f98cb062ee42f06e49d7f2dfca4099839",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenMap.h": [
+   "0e0fb3221ae065a5123407574e00089c1386bf297b2050c6818acd4fd083e646",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenPalm.h": [
+   "cdf68e9793f7eb5f6f3b384ab886b07ff04ca09970e355eb9bd8f9aa7fd161c2",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenPeak.h": [
+   "61a2fea1c479b0dc9779850d8eb348d212de4c3a120cefd83486d314ade0cbd1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenPipeline.h": [
+   "5e0872c06f2b5b3066712f8159e224f311255d68b47c806636ebeb60ecefb15a",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenProtocol.h": [
+   "3334518cb05a62def00bc7b4b58ad8cefce6d3e4324a9a9e7fd029e0477b6ddc",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenRange.h": [
+   "c1239c9f36dd60ee916048b9199728e3e081ddb3daf91290a69d0124899a20f0",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenReport.h": [
+   "8d374404e9e98b8eccae49f6282e4ec82d4130c21bcd4e7a3445efcbb5cb5367",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenSolver.h": [
+   "dea6960a92612891dfaa4e23bb404795f0b9917f812c2b99b5a1522874610a0b",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenTip.h": [
+   "3c2e7b0888d5a6a45501261be65c64b11aae7fe19cda1656279f9d66eb4e777a",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPenWire.h": [
+   "f0afeb687b76c7a1c5060ec9a90ebbc808670760632afabe320d62d9a4b19461",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPerf.cpp": [
+   "70d626ef46b67a9da7a93472ef5eb059dc78529ce90619321f6bb6a03e770dfe",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPeriphBridge.h": [
+   "36e1d269321ca9b744803e826ab469c9e77a3567d7e02d9eb41dc1a2dd3d7ce4",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPinnedDma.h": [
+   "5775387f1cc7275d5fc45a130bfeed5418f35613b77e6d80c71bce129dfa8499",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPmPolicy.cpp": [
+   "819e5a7128740b2a97bc77b968e2517e263425536896fc5e599d2de006fa7555",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPmPolicy.h": [
+   "750f1986bae37498bcd731122234b2cf66c8fc53b16156fd7e617d1a9ff97a0c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPolicy.cpp": [
+   "f26a475a4033aebeb162be2f7f1b300497fb81eae9d91a1252902aa0ca74eb6d",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunPower.cpp": [
+   "f3ee5f194ce2ffe50c6009359f06f7b9c9720a1a375ee4d7587f53981b9c93af",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunProfile.def": [
+   "72725dded9a3316d097b4b0868c11e76db28a92b60acafff7382bacf0aa065d3",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunReadBus.h": [
+   "c7e672f5516fbd16a24ec4fcbd9863872f02d5dbb58baf21140b997aa6ac3e18",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunSession.cpp": [
+   "7a4124262fd18f3c6767092e3850ee4bb3cc74754d375bcd14dd841ae5b19a03",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunShared.h": [
+   "288ecbfb56ee5ae091304562a85c8ea766e0d8d5b55af62450c27fe430fb4b3b",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunSlpi.cpp": [
+   "5fdfc217201dce71db4175e2686a76cd7e58d930baf8397046999d6dbbf6a57c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunSlpi.h": [
+   "a224696be62a74e63743b333484a03cbd1bc2dc54c85badcefab569e5782d572",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunSlpiAls.cpp": [
+   "ae4f44b8808762da20aeb33432ec02dc895ff5b826caf28102d88fc1000a4c30",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunSlpiAlsModel.h": [
+   "f6d509ddfa775025f5bcff66cce738fb238b5aa3860add56da24b8fd4751a2c8",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunSlpiDma.h": [
+   "2d9cc6cc5b8de3a3ec99073aa20e9c8d037f28b33ed6ded9a80a6cc7fe8ce355",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunSlpiQmi.h": [
+   "5063f1c1eb57d1fb343cbae313fa87af3a86ad7fbf5aaa9501c34cf80415d718",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunSlpiVfs.h": [
+   "5a559fa53467afc061e48c8052450ffdb019bc5fff4ffc2df338bc9e14d98713",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunStylusPressure.h": [
+   "49cc536e805f7334ca29acee82914d010805a09eeadedfa199fe63565f6571a8",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunTelemetrySysctl.c": [
+   "82a73b7db8ab21e65314f6bd84afcfc1f8e6f9e04ecf89ccc9d91417f6fe8a9c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunThermal.cpp": [
+   "6cf45fd0f0f81ca2f8131fd4e89be63593ff484714eeb7609010e9962f2bb984",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunThermalMap.h": [
+   "8fdee5e7dbac1000c50ded8e0286412d6f7834a06311bee9ff47505137d93786",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunThreadPrio.h": [
+   "22c285957fd7e139c554a8696b153022c65aee3de27ec2b14b30f9f8403eb924",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunTouch.cpp": [
+   "5479d09b1090d84e7d2e2e55494a7ac8eb47cc3d6b6a8acddcc7d09265c465a4",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunTouchPointer.h": [
+   "0a7be0ac7e5a065454c8ea1bcfbcff322988a45defe8419b7d710c9e8572ee98",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunTouchReset.h": [
+   "ca6793e5385d9dc5856af881f47545bc2509446e7c0a963193b9e99b6ba2cbd1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunTouchStats.h": [
+   "53d22415de2630947a67f982d0bc33bf39305e1e4dd517398d4dd364976c4f92",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunTrackpad.h": [
+   "d71c5c9f7475ec26ae9e5dc2d234295d488f6531bd11ad0debe62291224b83b3",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunUsb.cpp": [
+   "430d409687007f5a171dfd8ef43c732b21c1764bb65ecce0500e16ac21c84ec0",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunUsb.h": [
+   "3100eeae25cbb3e58e1efa47769e286621bf29592fce5430d8d6b6cb4d9f1bb5",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunUsbExfat.h": [
+   "286224c7af961e010108413384f860a485940106d4011ec500a4a9ee663725a1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunUsbHid.h": [
+   "6e65e05cef9589439c8e991898611eacaddbf2eb320ce2995967d4b18c8cb8a2",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunUsbLink.h": [
+   "2c3838ee16ca84809691ca7dd50f944cb02bcd2574e9e83d32e1411a2101efa1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunUsbStore.h": [
+   "ec9f010c74ff9240ee4f74334c5c5fdc76eb8465bce10cfcb9deabbbdf6eb0b9",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunUsbStoreCore.h": [
+   "100ccbeb73bf0c6cfcceebce0e90ae2f204d7313c6d2e3442d6b28ff608df490",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVaMic.h": [
+   "860c8d81e7f56d2c2f9aa80c81b7ea6a2a1efbb01ea31f42cdb867b67887dd3d",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideo.cpp": [
+   "7b580b7fb10e47eaa5a0b164e848cea18184c9c2935730a9426bde02f5b99c0a",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoBoard.h": [
+   "5d1ca5aafcf0cae6a7c9ae040031a024d2f8c1dae068ad229a4f5f44e999f50c",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoBoot.cpp": [
+   "03901a727178f5f15909c07c9996e4411cfb751afb720e5efbd38656a3d5cc95",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoBoot.h": [
+   "d076bd4fe4f6df2dc103be8294bee6a744e3ef78f6063176a242f54bd16e81c5",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoDecode.h": [
+   "af7432b63147b4647745ebf445f6e6da14c2dd655fde5d6eab58e39f1daee2f8",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoDma.cpp": [
+   "16d8808b291dd8c19667cc884b942931fc5e8a62f6b40e9b53580becd2b31970",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoDma.h": [
+   "c23d5b038ed5e5057e1153b24445ca410627d780221dab4c74ac9cc2a96f4259",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoDomain.h": [
+   "5a4e3cb533fd819e6ce1bed5e994aba681f2e3fffbdcb1b142d527335264ace0",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoFirmware.h": [
+   "377d1b2ecf8edf13192686da4e482b7e88ac56411f1ace1bb69d2e7642699bce",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoHfi.h": [
+   "583d58b2667b2966b804cc4400d185cb7363194ec0578080daa3a2e9987f198d",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoPackets.c": [
+   "de41c38f968bc06484fd7f53809cd170b39ff1eddbc21208df1a85e8b1df8023",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoPackets.h": [
+   "23b7c0470f45ac162c797f1ccce795970cd5bf1d7b9f95395f10cb913c65e3a1",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoPower.h": [
+   "4bbcd5205dc1d0eb00a2aa6c52f2b5d813cac338f34111c77d1ef66e4612f668",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunVideoSurvey.h": [
+   "eef87014eab4b31a7717100b19c40ebd2238c048ec04cd45daa5d0a8c3918218",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiBdf.h": [
+   "6d8b5869caed79b7e42060e3fafb7f09213fbe5276d4b5c9b4659b9f2adc4968",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiBoot.h": [
+   "231afd51c30870b7da31dd53d7f9a1761770abcaf693a2911fa9448c69d887f4",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiBridgeGate.h": [
+   "68ddfab655e50eb30361e0bf494dde252f4174b9fd2db5a951c151a419a2c210",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiCe.h": [
+   "5a58154f140ffdb4264b5c6a34ba9679393041ae2af17a75f9f34bf5c6aae821",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiCrypto.h": [
+   "e69883720fb7efc026c08d91e61e31c93bf1386ecfaaa4b7bf393dc6b4f16d0a",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiData.h": [
+   "b628105b10eea5afa2883900d34c7675aa8f113ff0cfc94a96e2d6c99b5771c3",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiFw.h": [
+   "0694a5e554c3adfde4a2b65d92703b03850e65025d8e1d7511117429268c2d36",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiHtcWmi.h": [
+   "8ed71f5fb2161be6610fc5a1ad3fae8bd70755e10439e9ee8f24f43b7d58585b",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiLink.h": [
+   "cd3b3291d743a42a8abf4a491bfa8a1da8e73f20f4aefc20bd65a026ccf9cf7a",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiMhi.h": [
+   "e6fd5182961339486f481d9a70445394c4de56a2f19de1d2a8161a681d083917",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiMhiRings.h": [
+   "54a3b7a1c9e0debfa965c2148b9db1c04a49dc457e288fab03fb3e002680b013",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiMhiTransport.h": [
+   "e0b63f09ba29b082b3fcc5d6323dfe3f539ebb42c169b7226e6ce0aab9d02ce5",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiMsi.h": [
+   "0f3fbaef725ac7439a4797d31881abe2f0fe616fc6561a040d8c7d9da2fc18ae",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiNet.h": [
+   "1e17336faf9feebe55a3c896d42c6540f32c7ac90035c057484bdb6f57f00df6",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiOwner.inc": [
+   "4dccb7f991d89128b77c04d13285f19d88e0d58aaaf0a55f365e8d6ea3ee77cb",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiPaging.h": [
+   "630c82a492437dabf9a66b96254fae90b6528860e0ed0c12ce68e9f35cf29f35",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiProbe.cpp": [
+   "b23083585140a224ea6d7210f32b6b7cb4cd3309c9cbcc1396c3e782c8cfb098",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiProbe.h": [
+   "64ef4a1c4efe586cb4a06f440b7cf4c86a0a2a34123ddd4544e1d83fb70c2652",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiQmi.h": [
+   "797974345d984cba53fb18f073d23edd31b552dc71882c23e221da4311a552aa",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiRx.h": [
+   "300b2fa52ff02901ec0f7c2fc1e1c2b77edcfe66927fea3120bf0d0f09973b55",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiSmmu.h": [
+   "edf60026e99bd3892d6fb5e1734c65967999ed3d8fb477aed763ae1bc0de54e2",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiSta.h": [
+   "cc3335033a6413e996b1aff6ce0539679bfe1f36c7722b1c0cbb1bfda0afd0ce",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiTx.h": [
+   "a8112ce22a6e6f90288238bb82d43cc59a1a7cf889d16c289fbb555446697c98",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunWifiW4Event.h": [
+   "2de79e16283e581b1f7ce29632adfaf8fbe8f32352135545c6e4852bcc1eb4d6",
+   "100644"
+  ],
+  "board/gaokun3/native/GaokunXhci.h": [
+   "7a5ed2eebd29905ab8a97c97170a30eecbaf6a7e482120a36767f07c81c24ddf",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunGeniFrame.h": [
+   "c78d2a70f937244465652007aefb2427063b5da348579474aee8418b2921786e",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunHimaxFilter.h": [
+   "0e98ee8a9fff65733d97e3e34e77582021d47720b1f5a050972050a59e401010",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunHimaxRate.h": [
+   "ec58ae1cd50db82e3d0562f160b2088b7d7d6678442b276d2c834d8b3aec80e7",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunPenGeniReader.h": [
+   "c96c068e4842d326d184a4f3220795769eb0a841eeaebe4131ffc21f4c047ec7",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunPenMaster.h": [
+   "6a15f04d8dfae93efc988b3c1c0996316e791779d4e234909b973121d28e3aa7",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunPenTransport.h": [
+   "cabb39d65dd67e7b950f2652a2670814895cf62afa55189d2002caf23a4a12e4",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunSpi.cpp": [
+   "7dce2ff2cb2766c1312cd1bdc2c74db695fbf8bec542937c742b47f53638b213",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunSpi.h": [
+   "c4f7eff40db2c524a81ac8df4eb55fd6551d238b1abba905a7b1759cad8d4d8b",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunSpiRetry.h": [
+   "d5a0b676ac442cea14d7d589a7485d776531882620a7d1d7802dc14f2bd7e647",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunTouchIrq.h": [
+   "e72ed472c5ab8f9d0a3d7b0afa81cfc7707d8153ea6361ad0c2062abea3a7607",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/GaokunTouchPitchPalm.h": [
+   "bef639f384cb3b44aa9a49de4861f326aa95195c12def82345dbd74635235269",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/HimaxCompat.h": [
+   "cbdd05c3d336e5870cd45c0bec110ba65bae8f0231db78a54c2d45591cccc624",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/HimaxDrag.h": [
+   "e4becac36035356556fa38d90627b99e221e2fad0532fced4de2bccfa1eb9e79",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/HimaxFrame.c": [
+   "577ba604be00642a1aa92f9e900c2d2995d8679c0ffb26d9fe981ca82516a7b2",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/HimaxFrame.h": [
+   "2f8395e945cbf8134db996af170e7917d2ac432608841fbdee97404e58fcac89",
+   "100644"
+  ],
+  "board/gaokun3/native/Himax/NOTICE": [
+   "2487b072ec5f6f151f5e25ffd6d72bc20c75fde4a6017b68df3bf9278623d547",
+   "100644"
+  ],
+  "board/gaokun3/native/IrisStreams.c": [
+   "50d89f2ef31f2dbc2e92f40bea774af8623b5e618fda49d8bfcfa71536e920b8",
+   "100644"
+  ],
+  "board/gaokun3/native/IrisStreams.h": [
+   "ca819c7dc511140a631b7bc6131e2683ac882026ad5195204b4da518bf3b5169",
+   "100644"
+  ],
+  "board/gaokun3/native/NativeIntegrity.h": [
+   "e341273c198b3d39a3bafb4dabfc1a61483572c403bf8929e470f5c1e7424b7b",
+   "100644"
+  ],
+  "board/gaokun3/native/OriginalHidDeviceABI.h": [
+   "9c6447581cb97c40bd6976ffa416d5394dbc264a5cdf6a8156957a78be5ddac3",
+   "100644"
+  ],
+  "board/gaokun3/native/OriginalHidEventServiceABI.h": [
+   "ee7065675abe713e8a1b063cc1acbc908fa4a0be3dc4df8225e472fb339c9a46",
+   "100644"
+  ],
+  "board/gaokun3/native/PianoTouch/LICENSE": [
+   "4d64b36d008697b0d670ef50ce1697e58aef504bed763ab9126b13e165dbe9e2",
+   "100644"
+  ],
+  "board/gaokun3/native/PianoTouch/NOTICE": [
+   "8c9a90507f1f6cbedcf7df08c05552a08650d8f3422a0daab5d1a9c911d133d2",
+   "100644"
+  ],
+  "board/gaokun3/native/PianoTouch/TouchGesture.h": [
+   "473b2892529464a2b55a15a0318bd144c302fb6caae9f2296e376427b074fd97",
+   "100644"
+  ],
+  "board/gaokun3/native/PianoTouch/TouchHid.h": [
+   "79d86c06fe1150a7d03b2185f9a850abcb671b449ef329ca2343deae732fff39",
+   "100644"
+  ],
+  "board/gaokun3/native/iris/GaokunIrisCache.h": [
+   "28b83607028db9992a7822c1259fdc48b313a7c6ef813ae9903802c81a2b6c4b",
+   "100644"
+  ],
+  "board/gaokun3/native/iris/GaokunIrisLive.h": [
+   "76882fd72562f0a6a1cb34ea16faa06a0977327236ce7c8b9e445c437b7998b0",
+   "100644"
+  ],
+  "board/gaokun3/native/iris/GaokunIrisRuntime.cpp": [
+   "1aff275f10f65d5813ebb5b6f79dfe6e01df4ae8ef4f852403bb9260852ac07d",
+   "100644"
+  ],
+  "board/gaokun3/native/iris/GaokunIrisRuntime.h": [
+   "7b44e932477a8a111d61dafc69a0342222d64b4015d886e28d26996dd0a8c419",
+   "100644"
+  ],
+  "board/gaokun3/native/iris/GaokunIrisSession.cpp": [
+   "9b0034545ea4a1c0571c12a792d3b3863a53e984f1f1ce5a67673a01e3f22449",
+   "100644"
+  ],
+  "board/gaokun3/native/iris/GaokunIrisState.h": [
+   "35fd693a9f387522d224e7975049b23562bc062d53b45d1bfe045d6d55aa51ea",
+   "100644"
+  ],
+  "board/gaokun3/native/qbt/COPYING": [
+   "aaf135472f81c5b4a0dca9367e5bb5e9750032b5bebe5442b36e4c0a47430df3",
+   "100644"
+  ],
+  "board/gaokun3/native/qbt/include/gk_runtime.h": [
+   "a09981f25b3e8100442f7689b27645ebaa3946566288f966220f8584389c57b9",
+   "100644"
+  ],
+  "board/gaokun3/native/qbt/include/qbt.h": [
+   "5f243bf07f8c21dcf592b03466d4fe6fd6a81830aef1db7eb84b807cec0d5783",
+   "100644"
+  ],
+  "board/gaokun3/native/qbt/include/qbt_transport.h": [
+   "175220465f74cbd8e7b71b03ef8a4d37abb9d46d54883e622997424a422faa08",
+   "100644"
+  ],
+  "board/gaokun3/native/qbt/src/gk_runtime.c": [
+   "85cabd0a4941de7cbf954f5de97f58be15c3a870583051fad8cf20780cf670d2",
+   "100644"
+  ],
+  "board/gaokun3/native/qbt/src/qbt_core.c": [
+   "ea9913be43463d5950d12393d387d333b8a2fc1761c66c83f357e72b73c6515d",
+   "100644"
+  ],
+  "board/gaokun3/native/qbt/src/qbt_internal.h": [
+   "8d8e4d3b0d430e2cdf528ee7f674fe38189ac032617ebccd9abe8a00211699b5",
+   "100644"
+  ],
+  "board/gaokun3/native/qbt/src/qbt_tty.c": [
+   "38fcc7adca643691f9feb525a445a159ab8fb121e1bc51b25b0e80bdc1f46d37",
+   "100644"
+  ],
+  "board/gaokun3/osk/OskPolicy.h": [
+   "f00329c56dc08205f3be587568b5a8d52fc0a438c88621418d1aa681a216aeab",
+   "100644"
+  ],
+  "board/gaokun3/osk/gaokun-osk.m": [
+   "8c1955c4da10dbffb127d508eaf5b95b36f71cb3ec5da5544f300d5f95180ba6",
+   "100644"
+  ],
+  "board/gaokun3/osk/org.gaokun3.osk.plist": [
+   "c7d77ec64801364fabb9bc2f9be93293cff0583df1a7212484c8c5e7cc5b7897",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunClockEthernet.cpp": [
+   "f474fb565ac08576c06dfb26f45cf048cf9b378fc0048dd21e821130a1704624",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunCpuMetal.cpp": [
+   "dac1ed15b2226a0633b7b81a416dd91351e6ce3505a71aa5067f820b1f281ec7",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunEntry.cpp": [
+   "2054d31bf44d99782ee95d37380ba67f15fde7b46352137b9b4c21620afed2f0",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunKeyStoreHooks.inc": [
+   "8fd8d011f6d7afb0c6aa44c565cbd3ead1aafb3909907b15fc1911ed62df67e7",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunLinks.cpp": [
+   "d14136b87269ca9def7c4996577935071123648b7d87280307da3e39dce5e293",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunProvider.cpp": [
+   "368c4e4e8ad80c5ebfe157a6192901efea68cd5c9f67c9220252072350aa6222",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunResources.cpp": [
+   "d40b99ae6e2bc0e104d5952cf38915da5ebd8f5ae9dc1dabfc8f0b7ef69464ec",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunTimers.c": [
+   "bf1e0e1012242e0e98f6738aa0510d02a97582a9373914cc0238dc7701c96c41",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunWifiMenu.h": [
+   "37d593c11d6d87cd1dd0adc0821cc5c695fb5b0fa752cb447ac3d920ae3db81b",
+   "100644"
+  ],
+  "board/gaokun3/package/GaokunWifiMenu.inc": [
+   "1fbccdff2e9e8884d3ef93c02b9ec9c5d40f00ab76d5dc0d78465e67c57629be",
+   "100644"
+  ],
+  "board/gaokun3/patches/armcpu/GaokunSpiSpread.h": [
+   "80bd1cd604ea779a32fe336a568f6faf5fbfc333f25d1f693bfa8a659cc7ee0d",
+   "100644"
+  ],
+  "board/gaokun3/patches/armcpu/cover-masked.patch": [
+   "49c2c7ded178637515813f146b4fa1582e0abcac09e9b460b2c25a76106a2255",
+   "100644"
+  ],
+  "board/gaokun3/patches/armcpu/cpu8.patch": [
+   "80e991063e9811a8c663881ebb872cee7050a493b1b5867100ecd74cbeac0646",
+   "100644"
+  ],
+  "board/gaokun3/patches/armcpu/gaokun-startup.patch": [
+   "ee5a2d5f8752e3c1eddd5834ae5f168d049ea5118abd741523d627825fb724e2",
+   "100644"
+  ],
+  "board/gaokun3/patches/armcpu/gpu-exclusive.patch": [
+   "94452be9e7e266c0d3d4afebe8bde52707cd8793ce0eef803afad5efdd212ec2",
+   "100644"
+  ],
+  "board/gaokun3/patches/armcpu/ordered-online.patch": [
+   "e0bf8eb035703ca9042bca9da0e037edb9a88d814943f470ba2263f4b44f3b3b",
+   "100644"
+  ],
+  "board/gaokun3/patches/armcpu/register-order.patch": [
+   "67d72f85b5a545aa64b305b96c56b447f02b55b659d64c7b67c7208d6e29d186",
+   "100644"
+  ],
+  "board/gaokun3/patches/armcpu/spi-spread.patch": [
+   "9e23225b5551d18eeb92b6091ef5ec4d361448cc1c271696f13f4513fbc006b5",
+   "100644"
+  ],
+  "board/gaokun3/patches/himax-drag.patch": [
+   "ddb4416d33ea289fe60401d0398b3d851eca71aa1c143c89ba165f65fc9cf0b2",
+   "100644"
+  ],
+  "board/gaokun3/patches/himax-edge-centers.patch": [
+   "7158c27261fac175fa90a16cf79c55c2b8cd2b5fcf8efe8704589a6427487c99",
+   "100644"
+  ],
+  "board/gaokun3/patches/himax-filter.patch": [
+   "49c7aeec7bfaf02b82da4fcf0e630dea67330bee89d658e7030025861f7ac563",
+   "100644"
+  ],
+  "board/gaokun3/patches/himax-forward-veto.patch": [
+   "3c0715b357cf1bc0fee574be3efb580376be3a29c653025e85d496f942c84547",
+   "100644"
+  ],
+  "board/gaokun3/patches/himax-gap.patch": [
+   "1a8250d0e8acc7eacc78d9ca7178d3918f8bc065b83ece2abb8d5cc42b72d617",
+   "100644"
+  ],
+  "board/gaokun3/patches/himax-reversal.patch": [
+   "ffcfd623e1f1b40748f62463fee89ac75283fc06abcb84e14709d7752150ad3a",
+   "100644"
+  ],
+  "board/gaokun3/patches/himax-sample-rate.patch": [
+   "86eccf94b313aad3fcbffad832372650c401f3a0303a85380e62d723536b8d8c",
+   "100644"
+  ],
+  "board/gaokun3/patches/himax-zero-rows.patch": [
+   "cf42e6b336f9b699ad4625945e542b4ec144bb590025945600724c6344f81d6f",
+   "100644"
+  ],
+  "board/gaokun3/patches/iris/video-cc.patch": [
+   "44db4c0cfec42f87a231e9139db7bbd3c853a6cba124bf2d59b690118cb57c65",
+   "100644"
+  ],
+  "board/gaokun3/patches/iris/vt-host.patch": [
+   "e90805c27e1910ff369a2e9a11c91705a041434cbba65956aeb30b62be973158",
+   "100644"
+  ],
+  "board/gaokun3/patches/pipa/audio-hal.patch": [
+   "b86aec99f52d1d5e3d518c342e18160ca2b26959cadd518fef9e4b96c2bfde5a",
+   "100644"
+  ],
+  "board/gaokun3/patches/r35/backlight.patch": [
+   "e648ad37cdcec66e21bd1629ddf38cb8012ba9b99874c6fa9c0a69148075a54f",
+   "100644"
+  ],
+  "board/gaokun3/patches/r35/battery.patch": [
+   "03886df5eb23e134e38e50392d862785eae3b13280a6fdc705eff889b66d9d4c",
+   "100644"
+  ],
+  "board/gaokun3/patches/r35/buttons.patch": [
+   "5134703537d656bec97bc6d4ba32a3a5e7ba8c7e9643f539d1ce74767242f9de",
+   "100644"
+  ],
+  "board/gaokun3/patches/r35/rtc.patch": [
+   "04408eabef8af9d1db167a86133947d864d9f6a0b06450808e07ff9bfd09dd58",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/batched-refmod-tlbi.patch": [
+   "6d805a867bb8fb8c33a5c239f8a6a5c226b945f356be6c51dd01cd2792207c53",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/boot-media.patch": [
+   "a18b0b412a3834b9e1e9413fb5701927a851afe081a8bd98733c44bd53d79560",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/cpu-metal-observe.patch": [
+   "f6e8c38c46d613b9b2532cddd265125cdffbb16a4fc8ce50341de48a896df504",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/cpu-recount-usage.patch": [
+   "955aedb9c71ea289173a5e4f8bd9ef2be70f2e64f57b86b45585ea74cc2af2d6",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/cpu8.patch": [
+   "e0cfbd09c38c61823b5447c390c3d768d7b075e4e77c5a288a91a6b2a7d7e938",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/daemon-ecore-pinning.patch": [
+   "e08aef95bf759eeff8acbd9c7765278c3a9b66433f71d3ece90dc946b7a4c188",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/desktop-metal.patch": [
+   "d7517086126c3bcc3a908b60fe4e5a138bc59841384a1d20665a51be0ef5cc3b",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/dev-no-assertions.patch": [
+   "d6daeecddcf6e1aecde8e4f6adde2a7d066bd1eca800ce63964412c99d23dc49",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/edge-scheduler.patch": [
+   "8935884b38c6626c2ddddd3f5a828d5e1bbccdbd7d52b414363b3d3aac232d28",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/fast-timebase-traps.patch": [
+   "1a931a7b445f9c35db81025dd4e62d8e7d11228aeddd67db5c4d49428b67881e",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/fg-pcore-guard.patch": [
+   "f4c4a97a5017f283536c00afe8f7257d491c3fde7a2a5c3a39063c61632dce48",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/gaokun3-16g-fullmem.patch": [
+   "7480e0d3636a1566932abc40bff7086d6e0f8fdd4c9683c2bf3726c5a0d84edc",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/login-osk.patch": [
+   "73782ae6bf0bcfd351ab23bd9ef857a8e747cb6b21bbe622a83a872c2168f766",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/native-16k.patch": [
+   "2baaed58225802b6299321798fbfe82403d34e439fd41b8daeca46a65c8da7e6",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/native-isa.patch": [
+   "ed0b2c8536261b74ab8ac97e0737352cd45737bf5d0da707127ddbddf47261ed",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/native-journal.patch": [
+   "4d78f694089291b3517f18d03e825cd34e01cfb862a7f6d117909448f61d9280",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/ordered-online.patch": [
+   "c2f94471925e5001ad3eeae26de6e8a87a73e68cc231598a943968538c837eca",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/platform-serial-string.patch": [
+   "6f45b84528a8dd59db99e4ba7c55a7c483b69f327311c19a42aaddbed2efe093",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/platform-transition.patch": [
+   "be0c1c539865550dfde4957844600b3fbe1e05709820aa6455ecc302d5c7ddc1",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/pm-active-event-sources.patch": [
+   "7deaed4a9e358976067f586e9bb6ff51b5984a1b0018b4b4133244e8db95dcee",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/pmap-slice.patch": [
+   "1889529ef29837cb1646489129db49f939084f88fe6dfc15967b3ec260711a4c",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/precise-user-kernel-time.patch": [
+   "00bb946dae7b4eb60c369d2762926f184ecb55c793625835f89917bc806c4a37",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/renderer-vm.patch": [
+   "2b598b1d4b2bd4d1eeac2a728bbf2ed06cf8608eb783cd8986dd41465d33b240",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/rt-cluster-spill.patch": [
+   "e523ad3cadcf2a6b21f23f4f85de57b2995766111bf768ff2b95db6fbb118845",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/scanout.patch": [
+   "f612ac4bc93c2c2f63126598e74eb052bc392cc58a862ae63f6b53851477ba7c",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/secondary-affinity.patch": [
+   "a98731634b187281c509eb5af26959db07369f3816524ca1adf6001f1ae108b3",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/secondary-el2.patch": [
+   "4d71ab6c723836ce243acb7fd79d0fcf6714c19d33fa8c54353e234934136a57",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/secondary-ttbr-clean.patch": [
+   "06be5903ca39a74288a5a47682f87c792f0a2d98018542611da1fb1e0731b7f5",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/series": [
+   "5283a0e047e7fdf8b57be64e3faefda94ea8ad7369db07bc03eb93879485efad",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/shared-apfs-bootshim.patch": [
+   "a3d72d947f2bea8e541f328a569881d6426b254b5dba000f6bf2e630dc1917f4",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/shared-apfs-firmlinks.patch": [
+   "8143559dcc7fa911d2a68d5895d11e6292faf89593124588f52b3df965474089",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/sleh-irq-null-guard.patch": [
+   "f93ac3ab55cf26124e25843610bbd354a90e00a8f4f358fba9fc77dfb9737f52",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/soc.series": [
+   "e471b1000157caf757010c4f8e2842598c76f31fe6dc544a92632a222281afa3",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/stack-alignment.patch": [
+   "a1b4caf6c1bbc087b405a5813753c404617a69f32b876aeaf4a9ac2534c5e3d5",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/thermal-stp-backoff.patch": [
+   "6150a096b9022c502fb4af7ad4bd0994b33b193dc2b8b9fc43901ca6ba225a2c",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/tlbi-completion.patch": [
+   "47df854ea0e423007484e944f4908d8a7691cfc1dfb3788e652834899e4c7449",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/upstream-darwin26-pipe2-retval.patch": [
+   "0caffd53f3158f15bfebaef3acf667c338e291bc39caaa9cc2fa50bcf7afad67",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/user-va47.patch": [
+   "6eea0ff6b1796721e17296c71d5bc1e0521b278934ea85dc003e4b21b54fc063",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/vm-bind-group-unbind.patch": [
+   "98c63ec646fbee3eb9a35199c783e556f3a2f192dbb5cdef1875280c086d5bf0",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/wifi-association-event.patch": [
+   "c5ac1d103d295cf69f9c6ff6c2c44804dff8d8892201bd477b5d2d04d1dfafef",
+   "100644"
+  ],
+  "board/gaokun3/patches/xnu/wifi-service.patch": [
+   "1702e2de319f7a6dae10147b80987cb8e51c89dfc2ce50f6a8c93f26917dfaf7",
+   "100644"
+  ],
+  "board/gaokun3/scripts/build-gaokun3.py": [
+   "0c3051bbd97d841a35ccc17869becef53e20196f942400f544dc50d582262ed2",
+   "100644"
+  ],
+  "board/gaokun3/scripts/build-gop-legacy-display-27.py": [
+   "060a1c4a057a74574a7e08dbfa7c9eca152096239b90e63669a0582ac427dc4a",
+   "100644"
+  ],
+  "board/gaokun3/storage/Apfs.h": [
+   "f28d4cfdbbc3ce0056be4e4798540c9330c67c1fc2cefe3f7834f79fdd0535e2",
+   "100644"
+  ],
+  "board/gaokun3/storage/LoginKeyboard.h": [
+   "27ab88dc9cda6d50dc18b5c03f428dad92588d537e54ea104df7950b073fed2b",
+   "100644"
+  ],
+  "board/gaokun3/storage/apfs_boot_util.c": [
+   "d3e439706afda3ee695d4664a66145fc7bf12d81d91d43141dfe01802ad0652e",
+   "100644"
+  ],
+  "board/gaokun3/unixnu.lock": [
+   "c014d043bc1b83a28aa51f6cd4e8d554d0594325bb0ff79ec5536cb317babba3",
+   "100644"
+  ],
+  "docs/USB-TRIAL-BOOT.md": [
+   "79a5ec05bf918e734626c7c92b48eb28fa3cc22c64668f4aab77999728c7d4fe",
+   "100644"
+  ],
+  "efi/adsp/AdspTrial.c": [
+   "48cddd570cc8ee332351185774c244ab646106d40d4b37e072bef273c3ff9171",
+   "100644"
+  ],
+  "efi/adsp/GaokunAdspMap.h": [
+   "4b57519bbf83311cfdb9e7690e81c33c539a15583f57607e06c67f9eaf3967e8",
+   "100644"
+  ],
+  "efi/slbounce/Makefile": [
+   "a023e2c0ba5642829d827655263b35084b867a8c0365ad413cc2ce7010471c5e",
+   "100644"
+  ],
+  "efi/slbounce/README.md": [
+   "499f90e8047c841ea034bb9f8568824212d4382010ce5cb66e95a7db688c712a",
+   "100644"
+  ],
+  "efi/slbounce/driver.c": [
+   "19d84c97d59e6aa9bd264428b5e2dd3bb1651fc2a8269813103d994266f2db4c",
+   "100644"
+  ],
+  "efi/slbounce/efi_min.h": [
+   "9fed9714aadbb913584f3f634106cc03a285fe3547932d617fd40afa8926dfe9",
+   "100644"
+  ],
+  "efi/slbounce/sl.c": [
+   "d06796876aa91f9b0cc0dcb7aa341bb0830d4a370975cb028e534d37e737d3ef",
+   "100644"
+  ],
+  "efi/slbounce/sl.h": [
+   "a20f0966aebbcdd6217f3af3a10ac177b422e6641c42428ed402453a923ef391",
+   "100644"
+  ],
+  "efi/slbounce/sl_bypass.h": [
+   "3fb0d9f1539c983875dbbd008f60149eece9f61423b93d6b11def25f0b864539",
+   "100644"
+  ],
+  "efi/slbounce/sl_image.h": [
+   "33a09272303bd5ed87622662e600f2f57a3b0ebbca686edc98dd5fbfa1e7afb5",
+   "100644"
+  ],
+  "efi/slbounce/sl_map.h": [
+   "b4295957d372e2aff85130730f447bc30627cca49db12944fb2bd07b1bc7bb37",
+   "100644"
+  ],
+  "efi/slbounce/sl_trampoline.S": [
+   "963530d0af25633dcb3f167c1b610cfe02146ef7189fc413a2e11b0da488fbf4",
+   "100644"
+  ],
+  "efi/usb/GaokunGop.h": [
+   "22e25070cc881a7c3c0bdd236495f5dd71163b13cb5fb3c6ff43974ac73237a3",
+   "100644"
+  ],
+  "efi/usb/UsbRead.h": [
+   "3a2c33ae7e5b133657fb16ec241e1ce16867eaa13006b391252f39d7c5b43557",
+   "100644"
+  ],
+  "efi/usb/loader.patch": [
+   "8fa749d34dbd81c0c34c8c260c34cb73bcb3c8af9d3656ab4421cf8339c3e516",
+   "100644"
+  ],
+  "firmware/README.md": [
+   "309bab5194bb87038f43f629511ba52b4d71cca000957aeecc8054f220a287be",
+   "100644"
+  ],
+  "firmware/a660_gmu.bin": [
+   "8acab7b417d9ebde89a1de9ae1e2c261d352fcab122e31ecd580cec9fe2ae5e7",
+   "100644"
+  ],
+  "firmware/a660_sqe.fw": [
+   "d222f3fe290ef0516ee0ec43082596bad2df0fcbc2e0bbb26987623cef90cf76",
+   "100644"
+  ],
+  "firmware/qcdxkmsuc8280.mbn": [
+   "9e6ba820906079f6b77653ff0f90e9db52980fe3b51ab16d0575a3612d2a78d1",
+   "100644"
+  ],
+  "firmware/qcvss8280.mbn": [
+   "06f9ff1fb6f547055bf25b5591feb62b024dff7c9022ac4cd1c628e57f6dbd3f",
+   "100644"
+  ],
+  "firmware/wcn6855/amss.bin": [
+   "e12b23ddc4b8d2d2a10a651a5d6fdcd00f60fcae884d2cf5dad17627211fcdfd",
+   "100644"
+  ],
+  "firmware/wcn6855/board-2.bin": [
+   "7a82a297f446dde75c73df47443aa49970ec61b52b31cdc212cb7c39d196b1ff",
+   "100644"
+  ],
+  "firmware/wcn6855/m3.bin": [
+   "0c590881870d0e6e98fc7d393ce05690e09287933b1b535e935bf5d98b77713f",
+   "100644"
+  ],
+  "firmware/wcn6855/regdb.bin": [
+   "e1b774b1feda4cab01f5a26089124059539fc31544ac34129dce45c8ff26d645",
+   "100644"
+  ],
+  "gpu/display/GaokunNativeRotate.cpp": [
+   "d51b09cfe9a6e2e8f8f6c753c6576bb09f3bb605f849ee2acce348c05cc66d51",
+   "100644"
+  ],
+  "gpu/display/GaokunNativeRotate.h": [
+   "a179595a5dd354225b299800ea20aaea0fe2c89bbc54a108d6a4e0cc05cade1f",
+   "100644"
+  ],
+  "gpu/display/GaokunRotate565Tiled.ll": [
+   "d0d0e12c731189b24fb5c2ec7e0aec7cc8901b2c2d0a1a8112c6eaa34c85f649",
+   "100644"
+  ],
+  "gpu/display/GaokunRotateCommands.h": [
+   "e8a51f439f807a221834e05036896a193b34622b022036e11ffcde260b5d0325",
+   "100644"
+  ],
+  "gpu/display/GaokunUbwc4Commands.h": [
+   "0cd5893a00751911eacb4e4bdc9524cbbf1a0a8781e87f49ccea4c48b9c93a25",
+   "100644"
+  ],
+  "gpu/display/GaokunUbwc4Layout.h": [
+   "93449adec880beffa399b87ffdddd466b2f0dbdb94b8b9bb7069361f3468b53e",
+   "100644"
+  ],
+  "gpu/display/GaokunUbwc4Pack.ll": [
+   "045560be8a7ea72a82c63e0e8fffa931ca88ee3d8c70997738e4bcf0825e6ca4",
+   "100644"
+  ],
+  "gpu/native/GaokunA690.h": [
+   "86115a0d8af3545ab75d074de75d8f15a224a952f15b54ba712b05b734b7a282",
+   "100644"
+  ],
+  "gpu/native/GaokunA690Pm4.h": [
+   "001a15e19c68d3ad3a577c7f89699cd076983f4efae69a0f0ff17f75200fe4f2",
+   "100644"
+  ],
+  "gpu/native/GaokunA740Port.cpp.inc": [
+   "7f99e20447c96598bb913cdb6500455a98b0074b5563e8e47d0a360a3da5b371",
+   "100644"
+  ],
+  "gpu/native/GaokunA740Port.inc": [
+   "2601aa03789b2f41767986b6dc1fcf64ba3cbe2794844b2667e4699e530e92f7",
+   "100644"
+  ],
+  "gpu/native/GaokunAirCache.h": [
+   "b07b08c9ed2c82a5f0eea6619040f5498caa901706d5424ac6b4d6749f07a4c5",
+   "100644"
+  ],
+  "gpu/native/GaokunBoImportUnlock.h": [
+   "6c5ec6717e125359c7170b57c45e3df5c4ab81e20879d933e7416deb6facf74b",
+   "100644"
+  ],
+  "gpu/native/GaokunCache.h": [
+   "68aab3d32687cec0c94db43b818732a1b8a2c9373e600f5cf5c2cf3aaeaea560",
+   "100644"
+  ],
+  "gpu/native/GaokunCoherence.h": [
+   "ef441596b73f84f578b0ad6e9ef1f0409a36aed60fbfc72d9acb63d4492e43d6",
+   "100644"
+  ],
+  "gpu/native/GaokunCp.cpp": [
+   "ae3c83aad66bc919195bae3372508812f59fa86632a5178ed817cee434463186",
+   "100644"
+  ],
+  "gpu/native/GaokunCp.h": [
+   "c92ca4c83cf3e3ef68ac3268c36e28816cd7cf15557f09f6a8a34870cc2e904b",
+   "100644"
+  ],
+  "gpu/native/GaokunDcvs.h": [
+   "6b7f90eacf526ceefd054f536815c344679147b76826a247f2e25f91728337a2",
+   "100644"
+  ],
+  "gpu/native/GaokunDcvs.inc": [
+   "327c87cfd98d3c5a5e1feae8d7c8e574e37de1030ef5c477a6a58d62aa803ae8",
+   "100644"
+  ],
+  "gpu/native/GaokunDesktop.cpp": [
+   "60b09ac4656595e56d6a0b12be6a80fcea0751a515bd761396dee0ceb22b6202",
+   "100644"
+  ],
+  "gpu/native/GaokunDesktop.h": [
+   "7af1115a0193264956d7e01293081d82cfa0b9464805f5f82449322678391321",
+   "100644"
+  ],
+  "gpu/native/GaokunDisplayWake.inc": [
+   "b17dfff884c7a4c1d71a7d116848f1212ce842f2bad084af5667aac4dec6dc89",
+   "100644"
+  ],
+  "gpu/native/GaokunFence.h": [
+   "0b47254f2c5c6449d10fcb8b70496f047f3e357acf71954304b0f176ff8e2fb9",
+   "100644"
+  ],
+  "gpu/native/GaokunFixed.inc": [
+   "2dc91f3006d9f14c9fdfacb94dc35ea731f4fed96a4aef5523845d16f39d9f57",
+   "100644"
+  ],
+  "gpu/native/GaokunFrameTrace.h": [
+   "73892607d0f1f627c5ea62953c6c0a2bec310b18c1526908ecde4882ec64e297",
+   "100644"
+  ],
+  "gpu/native/GaokunFrameTraceRuntime.h": [
+   "50b343095d07251446d5e6809eedd780d49d58c7c07d64c9c7d2862baca10846",
+   "100644"
+  ],
+  "gpu/native/GaokunGmuAcd.h": [
+   "86ebe170b67cf7511f836905f6544984575de493e55b3bcca29f37b945e406dd",
+   "100644"
+  ],
+  "gpu/native/GaokunGpuAppUsage.h": [
+   "0d50978d0616234f918b256d6289c19447882287bd428e2bd739e787f76a905f",
+   "100644"
+  ],
+  "gpu/native/GaokunGpuIfpc.h": [
+   "f040a7c1b0114fb3773b8fb23421f0d87c3ec91b1141bee8271135394b877214",
+   "100644"
+  ],
+  "gpu/native/GaokunGpuPerfStats.h": [
+   "5753d1e83cf900fa4e228e8aa112ab952c11bb363f198166e492cf4706869697",
+   "100644"
+  ],
+  "gpu/native/GaokunGpuTelemetry.inc": [
+   "060d8776c27f477e7f0d519c4b1713eba8a0094546e62223d6112a0ecc4bb2e3",
+   "100644"
+  ],
+  "gpu/native/GaokunGx.cpp": [
+   "da18bf909ce8359099364b8bb00742c01f40af1022878df7c5de674958677ead",
+   "100644"
+  ],
+  "gpu/native/GaokunIrq.cpp": [
+   "8af551b0084cd81e8d4b0b93336a7fcd7112031e78a4b8a3eda2be8f6467abd6",
+   "100644"
+  ],
+  "gpu/native/GaokunIrq.h": [
+   "9562cacf753b4f8694e3fd26a047d4fe6ecffd57686a627b6a44f6ce488efb46",
+   "100644"
+  ],
+  "gpu/native/GaokunKit.cpp": [
+   "6dc35b7fcfa5076693e3b092a086cd8f5a059393dcc144d2a2bed68c47a850d2",
+   "100644"
+  ],
+  "gpu/native/GaokunKit.h": [
+   "7e5fa6c45b78ff53adc3cfae1c29cbb1470a7d45ebe199e497184671f3873218",
+   "100644"
+  ],
+  "gpu/native/GaokunLaunch.cpp": [
+   "f7d519a6717c7a8601ed065bd54790aee9dc0537abaa8695d0f57ed503ce2528",
+   "100644"
+  ],
+  "gpu/native/GaokunLivePresent.inc": [
+   "61945ea43d18dbf2efa08cc659d6b1a6c2a7537ed4dc7cfe2e6f1c155bda0b51",
+   "100644"
+  ],
+  "gpu/native/GaokunLiveRotate.h": [
+   "663974680297156a37c9c3f338209ad6ae8b19e9d221a5d331a8e6e921343e38",
+   "100644"
+  ],
+  "gpu/native/GaokunLiveVm.inc": [
+   "dfb2d4b0c62f2a3f5bf69b51559dd9a3389e2e047df1f6395bf816c329ef5fa5",
+   "100644"
+  ],
+  "gpu/native/GaokunNativeMetal.h": [
+   "8fdf753a47955800a085f009c80c318921bbe531cdf14d679ef4c323de5fbb58",
+   "100644"
+  ],
+  "gpu/native/GaokunPackedBus.inc": [
+   "2fbda393281ba575603047509558be6b5828ad82124f8af13b68a7f467e52ef6",
+   "100644"
+  ],
+  "gpu/native/GaokunPanelBlit.h": [
+   "db5309011cd6613108cd4ca5f8a122671f27feb8a0ba3dc0641dc971beb277ea",
+   "100644"
+  ],
+  "gpu/native/GaokunPerProcPace.h": [
+   "b0df277406b6e77fa77065037ca43322210226cd0e5b093404a4d4b4159f24ea",
+   "100644"
+  ],
+  "gpu/native/GaokunPerProcVm.inc": [
+   "c8738fc0b8916b16234814156c4a609942ae13c2112e86a866d85920c8121b25",
+   "100644"
+  ],
+  "gpu/native/GaokunPlan.cpp": [
+   "baff4d30ad0734dbd5a933404302216b339105030ead05922bc4c206405e0725",
+   "100644"
+  ],
+  "gpu/native/GaokunPreflight.h": [
+   "411bb3b526562c8db6fe18abe9e5f7281f13a720e4076133fd86686a147021ae",
+   "100644"
+  ],
+  "gpu/native/GaokunPresentPin.h": [
+   "0001bfe5c06ae862d74c83bfeeb631494904a23b1e9cf59c40aab2a6573b64fe",
+   "100644"
+  ],
+  "gpu/native/GaokunPresentProof.h": [
+   "2c63ffe8e556a8a919766f3944b4ab3efa287d323caa726fecbfed457d358280",
+   "100644"
+  ],
+  "gpu/native/GaokunPrivateTile.h": [
+   "c6563258e484f15cd8a865fe0de4969c53206177fbe3b1af1b3a0600b9e1f1d4",
+   "100644"
+  ],
+  "gpu/native/GaokunResources.h": [
+   "2e5e4dd70ba38366cd2f367c63b289e1bb763eb013f013719a44a32466b3ddff",
+   "100644"
+  ],
+  "gpu/native/GaokunRotateProbe.h": [
+   "be75e5967d27816e34795f882dc893bab0fca71d5fafa93710d882d90cdeb72e",
+   "100644"
+  ],
+  "gpu/native/GaokunRsc.cpp": [
+   "ec796abdb676f86f279e41294bfd7b3ded8937b9c5ba8e9312b3ac890d1a6b59",
+   "100644"
+  ],
+  "gpu/native/GaokunRsc.h": [
+   "03c96b684b35984705adee43aeb46970fc12ffa989d3b626c29adc6eab9be8d4",
+   "100644"
+  ],
+  "gpu/native/GaokunScratch.h": [
+   "97aa925f3a454d5372fc738c84933f49fa745a639d42e559b44359ed3c6d3f0b",
+   "100644"
+  ],
+  "gpu/native/GaokunStart.cpp": [
+   "a9ac25b17787b4c6285f9a075ee3ad201dee0ead8fc622258572a217f17b6102",
+   "100644"
+  ],
+  "gpu/native/GaokunStats.inc": [
+   "2f39fd69fe849200688cc427ff14cf4369c92adcd5ff2138e97a49c95f1d16fe",
+   "100644"
+  ],
+  "gpu/native/GaokunUbwcProbe.h": [
+   "d4a3f74b53e35357674f76f6e25d4844c8dc22ea8a1bbb4809f7cf5ee31ddde2",
+   "100644"
+  ],
+  "gpu/native/GaokunUbwcTrial.h": [
+   "66f01c5b7298cf53b7a7ac4d38f347bff40a284e89206246f9d353f5ad2bd1fc",
+   "100644"
+  ],
+  "gpu/native/GaokunVmFastpath.h": [
+   "0861bf8ffe3ec7db30013551e910a879bb9d1750fa20f7092b72d9e436b5b556",
+   "100644"
+  ],
+  "gpu/native/GaokunWait.inc": [
+   "4910f84d7c6b169b45c3f2231a4879aa625e8e6812c459a4299757e713a29ff6",
+   "100644"
+  ],
+  "gpu/native/GaokunZap.cpp": [
+   "4d8cb52ec45c22168d8b050bf67701ecc902b289a0644fe52c745b14ab02ad0d",
+   "100644"
+  ],
+  "gpu/native/GaokunZap.h": [
+   "40a0a97f50e8a01d123b234d959edb30e9d8f3274c80a2d6f3891ac1813ae3d4",
+   "100644"
+  ],
+  "gpu/native/LICENSE-Adreno": [
+   "16fbc0170994a48f60938d9f0d992d3bad113383cf90882f75c206e079c2a2dc",
+   "100644"
+  ],
+  "gpu/native/LICENSE-AdrenoFirmware": [
+   "03a8ab50f4b3b4c65f070d07302a3522e7badbf54dde090cca59bb3e746bba3f",
+   "100644"
+  ],
+  "gpu/native/LICENSE-ArmSmmu4K": [
+   "7a730b868c1ff986cdfc210a7b140ab4e0a31bf7db1d15db901427973efaa70f",
+   "100644"
+  ],
+  "gpu/native/LICENSE-Gaokun3": [
+   "10500282524f6f9e8c656779f3af9975875ad886181a1f9e7ff0034bcb2f70f5",
+   "100644"
+  ],
+  "gpu/native/LICENSE-ewokos": [
+   "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+   "100644"
+  ],
+  "gpu/native/a690-host16k.patch": [
+   "60772316c042a02c113e99d16a6dd857c3e76a816dfd03d3e30390bb0911bdd0",
+   "100644"
+  ],
+  "gpu/native/a690-ring.patch": [
+   "9df1b05fe73c45c1a6a37fdd87b9f9475328e897fee763c9dd1024391ac73b22",
+   "100644"
+  ],
+  "gpu/native/bo-import-unlock.patch": [
+   "5c30370e7a930893f959e056238450019e45cc5298199755dbc4d38a3c78bdf2",
+   "100644"
+  ],
+  "gpu/native/cache-scope.patch": [
+   "bddebd4ab01b3b435baac3b04e7f273087634c9e352fd870e3a8988381d95581",
+   "100644"
+  ],
+  "gpu/native/coherence.patch": [
+   "d6a2dc4e819bd9207540c1cab6b38ab26053b1dd4a18bfef739ef587ba32b648",
+   "100644"
+  ],
+  "gpu/native/gmu-690.patch": [
+   "8ea6b51fd562a2c4efb72c76136b31714ce4387f82054b86e5e6bb9ac07ce915",
+   "100644"
+  ],
+  "gpu/native/manifest-flex.patch": [
+   "1bef4cc65d881bc30067b64ddecb8ac60f0c044811cb5464e1b80afd359e2446",
+   "100644"
+  ],
+  "gpu/native/nm-air-singleflight.patch": [
+   "8a8540837483ed64079b835e57209ee994cd71707a043fb89b0da501d675b49b",
+   "100644"
+  ],
+  "gpu/native/nm-air-weather.patch": [
+   "55458f9120c022b3247bd7b71157e6e1d9fab79282fb766d282de38aa5b61f96",
+   "100644"
+  ],
+  "gpu/native/nm-filter-waves.patch": [
+   "99eea01a1399ace025a5ae12da4c792d52f5ef7130d792a616978fb41110443e",
+   "100644"
+  ],
+  "gpu/native/nm-objc-a690-device-props.patch": [
+   "c5ba3dec70a8af924096f30d30a2fc7db09c04dd476cf9ac645d0b5610b52fac",
+   "100644"
+  ],
+  "gpu/native/nm-objc-bicubic-linear.patch": [
+   "f39b6d8c3b6f76c7eff3586cddc3477f6c63ce5cbcc2f35f3d663aff589dbdca",
+   "100644"
+  ],
+  "gpu/native/nm-objc-gl-depth-range.patch": [
+   "f7ebf343a5205debf80d406c7b290e6edffa5013a30208772c224c07f46f2875",
+   "100644"
+  ],
+  "gpu/native/nm-objc-lockfree-contents.patch": [
+   "f35bd4646e9c0a47e1d38fd9845c4c358c4cf62968dbcd6a8f0e288b76a05c2d",
+   "100644"
+  ],
+  "gpu/native/nm-objc-resource-completion.patch": [
+   "779211bc071c82d83e104f433f8c9a1c9af1bf7e736f02d66f31ac33c5c100d3",
+   "100644"
+  ],
+  "gpu/native/nm-objc-weather.patch": [
+   "1cd6cf14d17b4b87a2e6900788140bcdf582590e637d06de37cdc7207d566418",
+   "100644"
+  ],
+  "gpu/native/nm-objc-ws-async-ro-shadow.patch": [
+   "1855e5cfe9cbf63b4ba9b599b89d576fa93b30518ba6d6dbe05068c10cfa5efc",
+   "100644"
+  ],
+  "gpu/native/nm-post-submit.patch": [
+   "1f7f8086e795dac7f4b4bbf9c86f14347d063713217fcb0984120ce766a0143b",
+   "100644"
+  ],
+  "gpu/native/nm-ubwc-store.patch": [
+   "0a077e275ed1918389e1225e39132ef5697c84a000eb577e25c6a70ebe588309",
+   "100644"
+  ],
+  "gpu/native/parallel-cache.patch": [
+   "6ea5154926ac79eef83964622375f7d644948ac7f8a16a2e9b6baface31c4d57",
+   "100644"
+  ],
+  "gpu/native/preflight.patch": [
+   "1732591e8f0ae8e2750aa01a090c466d60f2bec6346ac3f302765d40c4606943",
+   "100644"
+  ],
+  "gpu/native/reference-set.patch": [
+   "d6051ff08dc8875dc8e1cfd9ab6cf6b90c778925edb06af946ba5c30c069cadb",
+   "100644"
+  ],
+  "gpu/native/ro-cache-skip.patch": [
+   "7d7d380f6d8bbe44f49b38075ce36aec6c990ff9ca1d694d574d3069dbab5a26",
+   "100644"
+  ],
+  "gpu/native/sc8280xp-streams.patch": [
+   "f7b9d29a6d2ec087f88d5731cbaa0644cbce2684294b22a3e2054cd4bee42f9e",
+   "100644"
+  ],
+  "gpu/native/wc-frames.patch": [
+   "267a619f912e1aa06c4c65ca3f17659b323dfcf9d1e68548b93b4841890c41ab",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690Admission.h": [
+   "c4179d6b37c53ed63dd0d96c93124fa1a5cd3be7509f129f2d73dcffd5a43b67",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690Arena.h": [
+   "fdae84a8bec0717e4c06cfc9341c567abc419a8b000f2e93688412b66d700945",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690BatchLower.h": [
+   "d90a47f49fce92b8366867ba22fe9058cdec72ef70662f4694219e32cc4529b3",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690Canary.h": [
+   "59c92cca8c66ee9e2dd85eaf32a3558c54c69a5e7df67f6d73376f59a28b9c4b",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690CanaryRunner.h": [
+   "9580b26f57e104e5294902fb700fde82ab1d2a6b24025150bf4842be1d02d1a1",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690ComputePm4.h": [
+   "99a3fca2a33b2deebc2d82147a7bb549c55fd61b96568e37a442aaed9da5ee8d",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690GraphicsCanary.h": [
+   "983a98626064533460fd84ab8dc09fb948f60cb95eba26a511ec195fcbd0b55a",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690GraphicsPm4.h": [
+   "9430be40f5eafde4ed1d70c36af7c0da2fa4e13acc893946994ad1b1abedc051",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690TexturePm4.h": [
+   "f26a1c49fbf17a430c3c0466e80c8d48dd97b8bdc9139da0014a66eab41c9b0d",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690TexturedQuadPm4.h": [
+   "9e4fa01b165d624930bec0fa0dbb54115b1d6cf581e2b9496bb8402e7b821655",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690VaryingTexturePm4.h": [
+   "4d4d99181a83b1e17989a8b0bd9466260f62fe03f1d4414e19258fa7e168cbc3",
+   "100644"
+  ],
+  "gpu/nativemetal/GaokunA690WireBridge.h": [
+   "75c8ee8b76c49e87409985a91bfd26919a72242dcfa32df30130b6664ff09ded",
+   "100644"
+  ],
+  "gpu/nativemetal_a690_fill.inc": [
+   "a613fe96a09740aea396e1712c62cbca9b532c85365cbf0d53c41a5f0a7aa985",
+   "100644"
+  ],
+  "gpu/patches/0015-pipa-a6xx.patch": [
+   "258e8cb64d73fec407bd2fefc67af24a4d7c98ec947d120bf8fd1504fe6a0152",
+   "100644"
+  ],
+  "gpu/patches/0016-headless-clocks.patch": [
+   "b1421591155ba1dab6e97f104eae9fada90c7ed00b81e142a11aba1d40a59dbf",
+   "100644"
+  ],
+  "gpu/pm4_a690/a690_compat.hpp": [
+   "4b8632f7056f0e395498af6b73c8011740cc44c78a7548c5c4da4e169640b7f2",
+   "100644"
+  ],
+  "gpu/pm4_a690/occlusion.inc": [
+   "5039af87930d395e031f7ce3085ed0fdb7769ceefcc2920d7fb6feae4f0fd5ca",
+   "100644"
+  ],
+  "gpu/turnip_probe.rs": [
+   "748b86ce9fc1bd039428b770ebbcbeb3248073013ed4a1c9f69baa1efa360e9f",
+   "100644"
+  ],
+  "licenses/APFS-MIT.txt": [
+   "505d88c4f6a9d2695b738eafb80b9ad889db7351d32a35b39e3718fc56356c79",
+   "100644"
+  ],
+  "licenses/BSD-2-Clause-Patent.txt": [
+   "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+   "100644"
+  ],
+  "licenses/DarwinBoot.txt": [
+   "513308769e962347c3b987ddac32f5f5c9849acced235e5580ab2c7ebf067900",
+   "100644"
+  ],
+  "licenses/LICENSE-AdrenoMetal": [
+   "c51a32dfc2140d3d56f796a3a7010e574f2e3649b97c42e010303ad57f848265",
+   "100644"
+  ],
+  "licenses/LICENSE-gaokun3": [
+   "10500282524f6f9e8c656779f3af9975875ad886181a1f9e7ff0034bcb2f70f5",
+   "100644"
+  ],
+  "licenses/LICENSE-oneplus": [
+   "ebe1a7f4dea1f2300521cf6c8f9cbad3d4d76d0659c8ca0fee2645b02139499a",
+   "100644"
+  ],
+  "licenses/LICENSE-pipa": [
+   "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+   "100644"
+  ],
+  "licenses/LICENSE-sheng": [
+   "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+   "100644"
+  ],
+  "licenses/TianoCore.txt": [
+   "7aa278b6f1a2125d0a0c596fa537caca5a41e7b03f7d2dd0489905f65ffdb984",
+   "100644"
+  ],
+  "licenses/UniXNU.txt": [
+   "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+   "100644"
+  ],
+  "licenses/wpa_supplicant.txt": [
+   "2957d9d5a0463257cf2753e1a7a0ff7680a247a74f3975718c1f3f3dee41cc33",
+   "100644"
+  ],
+  "patches/mesa-ir3-spill-oom.patch": [
+   "fd8ce89f24fd9c3428e27dde7a6a9dc04f6cee06ee9060453e0dc6efc5d24ab0",
+   "100644"
+  ],
+  "pins/apple.lock.toml": [
+   "365c9413504a13173b52a5969c843d16099c6e8aeea26b2245ddc6ddc39422bb",
+   "100644"
+  ],
+  "pins/sources.lock.toml": [
+   "c1d3bac854bb3696d3e44e5cbc0e262a034c38aea69317a84e153ec8756a9601",
+   "100644"
+  ],
+  "tests/CameraIspHistory_sequence.cpp": [
+   "1cf33f37affaf72a54bae1994fe7cd393be6e78b3bc7a18b4adf53dce80fa287",
+   "100644"
+  ],
+  "tests/CameraIspHistory_test.cpp": [
+   "215c6e5a70019f90c6f6a3f72fd7c854045eedd1c58711208488001ae64ba610",
+   "100644"
+  ],
+  "tests/CameraSensor_test.cpp": [
+   "811014b80a6c549569adac4fe4e7fe750a212e503a863586bd823206f58daba1",
+   "100644"
+  ],
+  "tests/GaokunCciAdapter_test.cpp": [
+   "44d024bf319bddea1c3ed43586e6f41dc3260e990a83b91e9a29aa14d645a3be",
+   "100644"
+  ],
+  "tests/GaokunCciAdversarial_test.cpp": [
+   "df9709264d3849bd828a18ff2b3c6ae20f69b2cd820adb75afc8812d339b80f4",
+   "100644"
+  ],
+  "tests/GaokunCciIntegration_test.cpp": [
+   "708aeb52bc469f72e9d31ef27e5184cdb9c08ac873d4f52fe98a368d378c1135",
+   "100644"
+  ],
+  "tests/adsp_board_host.cpp": [
+   "27c74ab60d0a0ae16e63ad83a31d532a8aa1bc766d2c8d24c709e4a4d93faf41",
+   "100644"
+  ],
+  "tests/adsp_capture_host.cpp": [
+   "2d3c9ea4da1d6419d29441abd3026e42f8a0cda6abe409bfa48ba6e0189b0449",
+   "100644"
+  ],
+  "tests/adsp_dma_host.cpp": [
+   "f7b13d5de71e9875ac74a54ce723577f9bf99ed3b8ede5baecf3bab2e3a0ca3c",
+   "100644"
+  ],
+  "tests/adsp_efi_host.c": [
+   "4aa301e14876a916b38eb0af2d867acc8dea6510e051cd85437a01e03c8343ac",
+   "100644"
+  ],
+  "tests/adsp_routes_host.cpp": [
+   "376ba07de584580e8ea5d4c7371e590537f274ba60f9b8fced71b3635f93f8e1",
+   "100644"
+  ],
+  "tests/adsp_swr_host.cpp": [
+   "e4e0c0ed5718123e008ef52f4e6c35fc32645d2607a900038a497cd941d61f73",
+   "100644"
+  ],
+  "tests/adsp_trial_host.c": [
+   "63ed597af5be546ce167db4ac76d420a7e20b816f363a462ddaa3d0ed787096f",
+   "100644"
+  ],
+  "tests/als_backlight_dsi.inc": [
+   "2e6bf33d0601a26ce555d638afbedf4d3b3616df48b05728d70bd10eb504331f",
+   "100644"
+  ],
+  "tests/als_backlight_hid.inc": [
+   "a30e076d0d4c1fa8050ab8e9baf71af06a3c2547ff5a03d42e108e6b19bb2864",
+   "100644"
+  ],
+  "tests/als_backlight_replay.py": [
+   "be1fc8013cc972467ce4a57c5b3fb0386c7667fd5db5836509812b331c6fadba",
+   "100644"
+  ],
+  "tests/audio_hal_host.c": [
+   "3b46dcdaed87f1debb908990d4cf96a85757d3195681473d4682619c0a3a2062",
+   "100644"
+  ],
+  "tests/audio_hal_restart.c": [
+   "4613065bb5d40fe848031be671e68c9f19ab3b7c0c618e45ebdfdc7b565ab56c",
+   "100644"
+  ],
+  "tests/audio_hal_restart.py": [
+   "ef275e9ea15b9f5bd89ec20c475ec646ce93cd1e4c0d9f573c08717a2f3d32d0",
+   "100644"
+  ],
+  "tests/audio_hal_timeline.inc": [
+   "eea08f2430f3d785d00a020d6e82d4269fac9e2556439bd2aadc961266b0f3e7",
+   "100644"
+  ],
+  "tests/audio_tune_host.cpp": [
+   "a3a5ed9c53d53b884d730cc07cfa040e0b7cde7123e31855618085bc1f04a849",
+   "100644"
+  ],
+  "tests/bt_hci_host.cpp": [
+   "ef15d3addc35979b2ba3708de5a4259571c343b4a0ab572b24787df9c25b24c5",
+   "100644"
+  ],
+  "tests/bt_hci_wire_host.c": [
+   "758de484968555248d2e8ae62fd8e1b636098094a18c4c8d59ba780e9dcab2a8",
+   "100644"
+  ],
+  "tests/bt_standby/adapter.c": [
+   "55d910c800ccad01c12a454d24f31e0b3be4ebc8ee0529a4afb61934e12ea510",
+   "100644"
+  ],
+  "tests/bt_standby/device.c": [
+   "e2aba95e642ae5d4cedfc6c69f562e6cb17e90aebbeeb54322471d8f7bb1cc4a",
+   "100644"
+  ],
+  "tests/bt_standby/test.c": [
+   "5334380d952900b1bd3f1497f20f4a1a2686a572251ede094b0019e457382da0",
+   "100644"
+  ],
+  "tests/bt_standby/test_adapter.py": [
+   "2ad649f756f8a09d69d04c941464f4f5686b8b476f3a84c1e238591e0079e52c",
+   "100644"
+  ],
+  "tests/bt_tty/bridge_host.cpp": [
+   "5c9dbafb67eaddb11ef132be506f3d9d00804a02b012bf8d9c3a1dab6f76b3e4",
+   "100644"
+  ],
+  "tests/bt_tty/bridge_tty.c": [
+   "d080de23aa6eea54d38d4f832f40d22d05a38c0327774882b8419f8d8f43908b",
+   "100644"
+  ],
+  "tests/bt_tty/session_host.cpp": [
+   "b9f8a8ece104f9c4b20ed6647578e609a90021aa126540869433ee2cedb92da6",
+   "100644"
+  ],
+  "tests/bt_tty/tty_host.c": [
+   "071f3169f8f18cd8012264077e2f31c7c0693189dbc580b90c65b538d4550629",
+   "100644"
+  ],
+  "tests/bt_tty/xnu_fixture.h": [
+   "68a7bb446a41c7ceae985be3da6c7c9e7f729652da6ca64b3c26b918ad7ff805",
+   "100644"
+  ],
+  "tests/camera_grid_evidence.py": [
+   "46223dc2e88ca2a80b7d0a74e89acb4de3723cc6c90941ce87e9112732a0f278",
+   "100644"
+  ],
+  "tests/camera_grid_host.cpp": [
+   "e838b887f6db40bbcc37b98e5eecd0a9355e027779ed43c345f6018d082f7f02",
+   "100644"
+  ],
+  "tests/camera_nv12_edges.cpp": [
+   "f26daaa71885b7b555b40a69dab2d743fca8d582cba44c6a7cc25339891abc05",
+   "100644"
+  ],
+  "tests/camera_nv12_host.cpp": [
+   "edf2b9a9a3410240533361a484006661a512f6ad5e75eaba900d1904e62881d6",
+   "100644"
+  ],
+  "tests/camera_pipeline_host.cpp": [
+   "8fb8d020bb0975d842b59146b8aaaaf30780bdb11ea2e543a02801f45db8e83a",
+   "100644"
+  ],
+  "tests/camera_raw_fixture.h": [
+   "4d4cadb994977e0cac44336a1a9e304c2feec0c83e8fc5cf3a32d62f183934ec",
+   "100644"
+  ],
+  "tests/camera_raw_host.cpp": [
+   "c9df2ff51a2f26f748bb20ce6d4041f47f4ffc22d53382f7ddb6e60645439d72",
+   "100644"
+  ],
+  "tests/camera_raw_pipeline.cpp": [
+   "d46176b04a36db2fba551168d60bd8c097aa4579899c3c8f738927837f000249",
+   "100644"
+  ],
+  "tests/camera_raw_sequence.cpp": [
+   "17a91e54c0d27ae2655a8887cc251de3a38fbf82e99f01dd23769d6f6ccde91a",
+   "100644"
+  ],
+  "tests/camera_raw_timing.cpp": [
+   "ace3de283dd5ab42f69755869af1e91c22c0737934ffa568ffe54df36ea3bd25",
+   "100644"
+  ],
+  "tests/camera_rdi_buffer.cpp": [
+   "7fa168e6a541c4f0560a37a7d8577f4e923938bdd0db2319f2c0d6246146174f",
+   "100644"
+  ],
+  "tests/camera_sensor_sources.py": [
+   "8de8c7493bab860c0588762e35a812b63307d1293868117d9b8bf3baabdffbb8",
+   "100644"
+  ],
+  "tests/camera_slot_owner_host.cpp": [
+   "06373cecd2124714833e0f3af664241105502b9e0ae546228373f76725a0fab8",
+   "100644"
+  ],
+  "tests/camera_slot_owner_interleavings.cpp": [
+   "bedb9acdf78efc654774ea6647c80d8bf4d15dc6b669de9e320abf46b5e3bbb9",
+   "100644"
+  ],
+  "tests/camera_slots_counterexamples.cpp": [
+   "3e52989dc83948f4cec20c94cbb55a653b0a24df68da62243bd8ce8a64c7fab7",
+   "100644"
+  ],
+  "tests/camera_slots_host.cpp": [
+   "fd6002079f1b0eb423c3191864884d78ccc7936a64833e7ade3495ac07dad88a",
+   "100644"
+  ],
+  "tests/camera_surface_host.cpp": [
+   "a81dbae7f2384cc4f3d42c6a2261be8a4baa34d547c30b51cdd875bf5615549f",
+   "100644"
+  ],
+  "tests/camisp_extract.py": [
+   "5e476cef54e042637747967a7a0a8b02398bfe50bb4ee79f6ec05eb36f3124ac",
+   "100644"
+  ],
+  "tests/camisp_host.cpp": [
+   "dfdcb7632d623b94cea5afc1ccd97822efe013397d3e692ba0fe8d0774f66fca",
+   "100644"
+  ],
+  "tests/camisp_oracle.py": [
+   "5230d103a686606414198fce5b19eb815302de275ca54b3ccf9011e80e378083",
+   "100644"
+  ],
+  "tests/camisp_probe.cpp": [
+   "2256bf0c9e3469570370859282f9ae5ecf141455e99659c4889629fff4e7236f",
+   "100644"
+  ],
+  "tests/cammac_bridge.h": [
+   "75fe439152ce7b259ea1b961c178c6655621510361298dfe119b45bcdb8cffbb",
+   "100644"
+  ],
+  "tests/cammac_host.cpp": [
+   "0093c0f031e6fc1222516e3ac1e17c800e479f760e18fab0400eafa6f6827070",
+   "100644"
+  ],
+  "tests/cammac_journal.swift": [
+   "e5f53651754bb06107df454b40c0c3196ef42082e09d6c8582721896c9ca8a7b",
+   "100644"
+  ],
+  "tests/cammac_native.cpp": [
+   "9102af28177bcb51f14233ec517fc2817b8e95b40b82f15e427275ba54d5e47f",
+   "100644"
+  ],
+  "tests/cammac_provider.swift": [
+   "af63e569b9ba836539e7483a4a909d45335332291bf78101c71253b843818a86",
+   "100644"
+  ],
+  "tests/cammac_sensor.cpp": [
+   "382ca939d9779810e1d8fbe87488a8cf6cd6066da4a324838a6e9842d3179978",
+   "100644"
+  ],
+  "tests/cammac_static.py": [
+   "1f5deb434984fdd2caaed0290e0e4533923957a5e0e69f40e7301b2dc90fb0c6",
+   "100644"
+  ],
+  "tests/campower_host.cpp": [
+   "68252b08ae3bffa9eb1e127a02da4a9f1ffb03a30b7225d6994a8ca07b4c6223",
+   "100644"
+  ],
+  "tests/check_adsp.py": [
+   "6501edd681c51c73832b7d8e34e4ee173b1997152ddac19c0ba062ea5fbe9cb1",
+   "100644"
+  ],
+  "tests/check_iris.py": [
+   "c4aa26c9826ab729eeaf4d457ba950264049bac439963d7e4d2880144f4f3b2f",
+   "100644"
+  ],
+  "tests/check_mic.py": [
+   "5f8a34a730149cc6d02d41318ec7f7fca38c8fd58e4beddfd8f2127f67e202cf",
+   "100644"
+  ],
+  "tests/check_rework.py": [
+   "4189903ab79a8413f289f54fc71d640b7dddba5ee918ca1d658aa76df7964bb0",
+   "100644"
+  ],
+  "tests/cover_input.py": [
+   "982d52de76ae1480c401a4988b0ddea7d36ac213045733f07c1fffdbae15ba44",
+   "100644"
+  ],
+  "tests/cpu8_wake_host.cpp": [
+   "36c2fba739a9b5a47645211bc149310edabb79e7960c6a6d8fb9f3b2e2f73aec",
+   "100644"
+  ],
+  "tests/cpu8_wake_host.py": [
+   "eadadf5f48f1d8e80dceeb18b0d8192b2217164d27b9d6d4567aa350aad3ade3",
+   "100644"
+  ],
+  "tests/dcvs_host.cpp": [
+   "e87bf72a5238fde803b4047a54670fcb0f8ddde79a0f06c2226a696ad17b9ede",
+   "100644"
+  ],
+  "tests/eadsp_edges.inc": [
+   "741724f9d40e94c25c6d2f10d880c6943125bd6fdd974ee142bf3e05c281fc09",
+   "100644"
+  ],
+  "tests/eadsp_host.cpp": [
+   "cb621fc0d9294881e94f923a726a8406e90c37f9ab32c070d49977c561b6668d",
+   "100644"
+  ],
+  "tests/eadsp_host.py": [
+   "7befc1ad93bd72c47f2fab46db7534216ba56974174491a4bed05f06dc665e91",
+   "100644"
+  ],
+  "tests/eadsp_replay.inc": [
+   "5ba834a20a05bc3b1df88068d62a74cede0936d3623976838c52dacb2e247a68",
+   "100644"
+  ],
+  "tests/ec_tune.cpp": [
+   "1aa8c0338407cb1c66c095e44c7bd20dfc92ae3fd0a33e7328a27a4a25b2409b",
+   "100644"
+  ],
+  "tests/ec_tune.py": [
+   "14078ced354962ef760e28534c11ab528969ccd8a2fec6413e3b8e98b26faa04",
+   "100644"
+  ],
+  "tests/ecocpu_host.cpp": [
+   "758867055a3adea278513f88af1d7a3df8e76abbe0c7557c06634ea3df9d6f55",
+   "100644"
+  ],
+  "tests/ecogpu_host.cpp": [
+   "473380f67a1192c248d8c99b46f94871409f835b4505c9dfd9576df19203e19c",
+   "100644"
+  ],
+  "tests/ecogpu_host.py": [
+   "a91f6124eaf20ecb2c4f8e2be6bea0f16ce2d4ea76148311c654ce6dfc66f9d9",
+   "100644"
+  ],
+  "tests/ecogpu_perf_replay.inc": [
+   "e45dfdd66ca4e80cc37f698ac2f002fef2e22063e1f868e02860fc96448b8f9b",
+   "100644"
+  ],
+  "tests/ecopanel_host.cpp": [
+   "54ff75f4b32d8d0de0a0cbe2ba81010a0bd0637b8dc741590a47d66e6c1bc73a",
+   "100644"
+  ],
+  "tests/ecorr_host.cpp": [
+   "c312d326aa17feff1ef8aea02cb256b0fcdbf53f14d9988d21b93169e8b77200",
+   "100644"
+  ],
+  "tests/ecowake_host.cpp": [
+   "b9bf0b2aa35d08e4288b1cb554bd611058192f114169871af7635c9d3afe6020",
+   "100644"
+  ],
+  "tests/ecowake_host.py": [
+   "9a4f2368b83bdc3ef42e5525dc0c5e94447116decc4c5075cf2140c07fad08a6",
+   "100644"
+  ],
+  "tests/egate_host.cpp": [
+   "473a679fbe05c2d2e2abc1db78347415e812d3933a0118528a380d131883937d",
+   "100644"
+  ],
+  "tests/egate_host.py": [
+   "8660f0d18645080975ff878fdd05206948374bda36de0fbeafddcdc9a000b628",
+   "100644"
+  ],
+  "tests/epalm_host.cpp": [
+   "fbfb6be43cf6b500ff44f2e69fe69e238045753b1ae85f927101d91416baed45",
+   "100644"
+  ],
+  "tests/epss_dual_tsens_host.cpp": [
+   "5b0aa12409e80479c1868fab8be2405843a42805a4df1a59f663462916050435",
+   "100644"
+  ],
+  "tests/epss_dual_tsens_host.py": [
+   "b39ff5d6d3b4dae7c9bd12651fc51a1e97d275fc9dafd8d52482ad2c65a04a30",
+   "100644"
+  ],
+  "tests/epss_frame_window_host.cpp": [
+   "e5778ed967517e871c5a10f0f4a40ac5c4b47969e67448904adf313356e55d9e",
+   "100644"
+  ],
+  "tests/epss_frame_window_host.py": [
+   "2dfb5b8d9883c1ad8689f78efffe2b266d49b70205924ee8b9189685a556647f",
+   "100644"
+  ],
+  "tests/epss_peak_tail_host.cpp": [
+   "d9fc7da38ff8ec432791a69a8d3a579a19b5e0ca22029188d5770d2a8424d510",
+   "100644"
+  ],
+  "tests/epss_peak_tail_host.py": [
+   "d2b450934b6f76154c7635b7c7e0e9d0054dff96a19edad4577504bcb36ae3e9",
+   "100644"
+  ],
+  "tests/eradio_worker_host.cpp": [
+   "387c778fdbf28344b36b2e747049352c3875ce3a46a750aa72c69de76b1af061",
+   "100644"
+  ],
+  "tests/eswap_dispatch.cpp": [
+   "a75f4566bc9804bcb89a6883bad75a82bab1d47dc9ad8f2a6007cbe1471a361d",
+   "100644"
+  ],
+  "tests/eswap_dispatch.py": [
+   "c0d6bf710da8be53e56ac51d2f0c3b45b1d83ef7b00f2fe1ca4cff78b2a5c70d",
+   "100644"
+  ],
+  "tests/evm_source_host.cpp": [
+   "614a3fcf100a40220f23bf3fca7790ea48723b03a2712cc9f15779d186c989de",
+   "100644"
+  ],
+  "tests/evm_source_host.py": [
+   "3c8171fbddd03663f3b1762026cfb2684b3a491a7fc6b10c9304319387f8deb3",
+   "100644"
+  ],
+  "tests/fence_idle_host.cpp": [
+   "1590f0ba0bd418c6367291695893f6aef79c0694de5fd3bcbbf7d387a59d192c",
+   "100644"
+  ],
+  "tests/fence_idle_host.py": [
+   "ba63158d92bbcfa23f8ebd4fef8904bc1fa925f3fbf641d199b9426fbd01ae89",
+   "100644"
+  ],
+  "tests/fixtures/himax/drag_62d85de.h": [
+   "4717e97eac04f291018c38b41d46541b2b14a43ca9f63dd0721dffc125388f2a",
+   "100644"
+  ],
+  "tests/fixtures/iris/h264-4.au": [
+   "7ca35abae45194dedbfe04eda2b4e3d39b32ad74a13f18aa1844b10e22e11d85",
+   "100644"
+  ],
+  "tests/fixtures/iris/h264.au": [
+   "728569b950fe5c7ae3e95cb75aa6906ac41792880511d8d920571e1e317aef00",
+   "100644"
+  ],
+  "tests/fixtures/iris/hevc-4.au": [
+   "7abc664cb83e97b2760ad18faf55f077e287c50d66232200b98e70d787c3b8d0",
+   "100644"
+  ],
+  "tests/fixtures/iris/hevc.au": [
+   "1de47bac74b3a331dcab65046da0198f07690ca40a5fbe09ce518d3634f422e8",
+   "100644"
+  ],
+  "tests/fixtures/iris/main10-4.au": [
+   "5c5547fac7c1cc64ec35c3fbeb664ad8e73ea528f345805df09d81d48097c208",
+   "100644"
+  ],
+  "tests/fixtures/iris/main10.au": [
+   "51c76bd4257340093b2c3137e815a199f7464d4692027f8774d8780800d8889b",
+   "100644"
+  ],
+  "tests/fixtures/iris/vectors.json": [
+   "d02445197a7642a8577b049520fad08816155d7093a7411e44e2d11e78b2ab7c",
+   "100644"
+  ],
+  "tests/fpace_host.cpp": [
+   "4f7047196d7ea5fb6cfa30c3a2280e44b5682f0a0e14521ec987e6fcb67af56d",
+   "100644"
+  ],
+  "tests/fpace_host.py": [
+   "66578901a331eea31af508957104efaf16a0b0f8a99e14ace2fc570247d2a797",
+   "100644"
+  ],
+  "tests/fpace_transition.inc": [
+   "f4e81c47fa9156980154f4e2466aa0862d7e57170f8486770cce52990b876b1f",
+   "100644"
+  ],
+  "tests/gaokun_alias_isolation_host.cpp": [
+   "ec11116fc1a1be5335508d0164e920564630bf556fd69cc67f0dd2f5949780e1",
+   "100644"
+  ],
+  "tests/gaokun_apple_smc_host.cpp": [
+   "f6e518689fc57b35682eb3eda33bfa888d697ca7206de036bd4dd6a4e02f18c3",
+   "100644"
+  ],
+  "tests/gaokun_bo_import_unlock_host.cpp": [
+   "8df4c3ddb994408f1848ebc38d4573b39bbd45e51376aa8cbcd129c40f1a0dc4",
+   "100644"
+  ],
+  "tests/gaokun_bootlog_fatsz32_host.cpp": [
+   "7eb287417b86ada34fc3095f7d6805ac77fc35fbaf2767ff80fc38c04f717749",
+   "100644"
+  ],
+  "tests/gaokun_bt_audio_idle.cpp": [
+   "917659ecf2c5c1fddff57fe81f428a7babf151dd34c0a7e571311e6c0d9d5d5d",
+   "100644"
+  ],
+  "tests/gaokun_bt_core.cpp": [
+   "834595cb98cad48e787b75dc3258d904847e5f96317e7a8c518ed007136e3d02",
+   "100644"
+  ],
+  "tests/gaokun_bt_idle.cpp": [
+   "e8fbf77be474e5fe8eabb455724f8bbd4754510f705d32ab7290470eb0d045a1",
+   "100644"
+  ],
+  "tests/gaokun_bt_power.cpp": [
+   "7b824a5e5e2d35c95f02038ac987b31ec8bb415dd7257281a338fd8ef972de5e",
+   "100644"
+  ],
+  "tests/gaokun_bt_rate.cpp": [
+   "6585cad0cfb9f44f3a330d06eec8d51ed75c023c5b3dcdde99f8892cfd5ac543",
+   "100644"
+  ],
+  "tests/gaokun_bt_resident.cpp": [
+   "5f620813039c7d77909ac0151c6389838e3dcfc021d89d864d0d7c3ec3867e50",
+   "100644"
+  ],
+  "tests/gaokun_bt_saturation.cpp": [
+   "23c4f8b39aa83e814a6481178a93da98de8269a0839c5ca807352a7c208c6963",
+   "100644"
+  ],
+  "tests/gaokun_bt_uart.cpp": [
+   "69a986c6f8e9550a0aa785a836ea5d8dadd442766f0008bf565b64c13c9569fd",
+   "100644"
+  ],
+  "tests/gaokun_cache_slice_host.cpp": [
+   "bcd31082c1acc2bc31691763839821218d934682f2a9fb556ed4d3ed855c1f78",
+   "100644"
+  ],
+  "tests/gaokun_cache_slice_host.py": [
+   "8e767dd749489482eb3d47ef88107b46a9d06cdcb78f15481151a3be24120d6b",
+   "100644"
+  ],
+  "tests/gaokun_dcvs_host.cpp": [
+   "84342537781a2967833905987a784b56eceb8e67eb04c3a18210607f5f888f09",
+   "100644"
+  ],
+  "tests/gaokun_dp_lifecycle.inc": [
+   "5e8b483dda99b6ff8344088fbd18530701a65771c2b6c2f9be1f8ae7bbdb5546",
+   "100644"
+  ],
+  "tests/gaokun_dpu_pcc_host.cpp": [
+   "c4c27c40334088a7a92df87881ab3800535c20b9712efc6d0d759eb67a92efb3",
+   "100644"
+  ],
+  "tests/gaokun_ec_bus_host.cpp": [
+   "87fb27a17306231912a2fc9d4ffc70298d651ef11bfef9bf7b6f06d4196a076d",
+   "100644"
+  ],
+  "tests/gaokun_ec_smart_charge_host.cpp": [
+   "03a3a6ae703ecb451dfcce5b885cd197cd84d5f9aebbfb49d8d8dc8c3d510c81",
+   "100644"
+  ],
+  "tests/gaokun_epss_host.cpp": [
+   "3908cdd328a71cc9c06037d1ce87accb2d2b810b53c25237afef541086f68e99",
+   "100644"
+  ],
+  "tests/gaokun_fastrpc_example.cpp": [
+   "b98c3c2e23d903bfc9f3fec00766ae4bb58debf4ca20dd14d856fceb59341bce",
+   "100644"
+  ],
+  "tests/gaokun_fastrpc_host.cpp": [
+   "5066cc8514e4cabbe17ed6a676cf42bf780f46ab5262dbcceb4ced6142fed385",
+   "100644"
+  ],
+  "tests/gaokun_fastrpc_lifecycle.cpp": [
+   "5bd6ba5917f2c2abb29730c425fc1484559e8102e6a445974cc8cac2b2e64b01",
+   "100644"
+  ],
+  "tests/gaokun_fixed_index_host.cpp": [
+   "dde2ac5fe7fd949c585188d65810098d66bc0d73d5a3d9f36ccb259e6dfe2a4e",
+   "100644"
+  ],
+  "tests/gaokun_fixed_index_host.py": [
+   "c29c5d689c5605635073eb20bbb593fe8453b8b5e21671441eb39dd57ad73826",
+   "100644"
+  ],
+  "tests/gaokun_flush_accounting_host.cpp": [
+   "4f5cf255d583aec4d4ed4d4de5e7786a5b4ac2803d7e1d2b3f3b394847f27923",
+   "100644"
+  ],
+  "tests/gaokun_flush_accounting_host.py": [
+   "8e110f2b646d1b957f69116eaa50b4d3c672a2326e213986f9c38b4ae83efc2c",
+   "100644"
+  ],
+  "tests/gaokun_frame_trace_host.cpp": [
+   "3e87cf4a38f97e683b6fdcc44536f81089459e825b64cd541cc3c2376b468385",
+   "100644"
+  ],
+  "tests/gaokun_frame_trace_host.py": [
+   "50eb89ed72831fce7bb98e07d79562fe4371c79670a22d95a7628b81768924f5",
+   "100644"
+  ],
+  "tests/gaokun_gpu_appusage_host.cpp": [
+   "d6f722ca200a8a4d1c8e093648f30087eab336a9e8611a06964d5cf891adc2fb",
+   "100644"
+  ],
+  "tests/gaokun_gpu_ifpc_host.cpp": [
+   "cd59aec946f8519fce73dfb706a07c1c4847a13ab1bfaac2a37d2b8b4a8b8d34",
+   "100644"
+  ],
+  "tests/gaokun_gpu_perf_stats_host.cpp": [
+   "0feb9dc517541930610ca9db6704e699a1068e9177290a7a7506db925fa980df",
+   "100644"
+  ],
+  "tests/gaokun_gpu_registry_host.cpp": [
+   "a055eb2701bcb662ffaf5cb7c90413e929b9b6bf9e563d43006c4db2a5ea3bad",
+   "100644"
+  ],
+  "tests/gaokun_gpu_registry_host.py": [
+   "8df295b504cf006b74fe45e117b430b818dd64045feaf14086d73d3536e9760e",
+   "100644"
+  ],
+  "tests/gaokun_gpu_status_host.cpp": [
+   "4696a5d0c4a94c6d72a719fe214b29be238169552b0c7660450655dcba47a46b",
+   "100644"
+  ],
+  "tests/gaokun_hid_sensors_host.cpp": [
+   "a37dd504d30be6ede594a6e1d07e7b7fe0175d50b54605c3aec5065f1cd601f7",
+   "100644"
+  ],
+  "tests/gaokun_import_stage_host.cpp": [
+   "add23a75bc2d238e8d03c2028b15a58fa835f3f73cd896d13b3414d69d20b41a",
+   "100644"
+  ],
+  "tests/gaokun_import_stage_host.py": [
+   "0594e42d34accef781119e89a886337b581526269a6baeed0f9b54e4b1c2c9a4",
+   "100644"
+  ],
+  "tests/gaokun_interaction_host.cpp": [
+   "e01e7e6b16113972179b139fc574508a92412223ac8a166389bfbaf97d898728",
+   "100644"
+  ],
+  "tests/gaokun_ipcc_host.cpp": [
+   "e944931d121926fdd47c490434dc99a93518c33979a4695d39bf9623b7ad6b9f",
+   "100644"
+  ],
+  "tests/gaokun_isa_emu_host.cpp": [
+   "d00f47219659cc5c6969af90a5a17a9d97fa3dc98631ae3e538c156de965cedc",
+   "100644"
+  ],
+  "tests/gaokun_lid_standby_host.cpp": [
+   "35f5939bed1c89486898e0cd1a7c60805fc04d629dd1ad12f084ebb1cfbad145",
+   "100644"
+  ],
+  "tests/gaokun_live_resume_host.cpp": [
+   "b3b4498545de24044cd4c1ac079ffbb544820181853c6f7c75184daeb87bc8ec",
+   "100644"
+  ],
+  "tests/gaokun_live_resume_host.py": [
+   "f6de72c075dde2326968b4be5f5f0fbc331bda6427d1f0e11a0c7ecb0299bacf",
+   "100644"
+  ],
+  "tests/gaokun_map_preflight_host.cpp": [
+   "1028b2f7d432840f5f1494bad80812d716e5f289eb4d311237b265f5b0294c62",
+   "100644"
+  ],
+  "tests/gaokun_map_preflight_host.py": [
+   "2b4708d17e1402ce0c23e85e8fe2f7b75600b2e14ec5084c09a0252da3be64ee",
+   "100644"
+  ],
+  "tests/gaokun_mic_levels.m": [
+   "0601100aca0ab95aeeb301af14ce13acdc2a7cac5cc3d7f899a5ddbecd1fa810",
+   "100644"
+  ],
+  "tests/gaokun_nvme_probe_host.cpp": [
+   "7a60149e24f10a3d8463878ffd65024cfe69766ef0fa81ec72291e862c66ceb1",
+   "100644"
+  ],
+  "tests/gaokun_nvme_smart_host.cpp": [
+   "4eaac53d26b85f6c63eccf54c534872c1d15df2354c82cd311d775f3288d7728",
+   "100644"
+  ],
+  "tests/gaokun_parallel_frame_host.cpp": [
+   "14c38978e6c8dffb0c8399dd4dbcee4554fa5daf0bf98214e14f6b65278b0ce4",
+   "100644"
+  ],
+  "tests/gaokun_parallel_frame_host.py": [
+   "941712167128837b3771d88678c64d108ebf8b9dea70cf8750991aaa6d404841",
+   "100644"
+  ],
+  "tests/gaokun_parallel_host.cpp": [
+   "77260ff5a3f4cc81a0c50a75486e2ae5847e18f07278deecd9673b3c514794ed",
+   "100644"
+  ],
+  "tests/gaokun_parallel_replay.cpp": [
+   "5cbba2315b32648a99f97eee978d3228868f0992d8386d80ef2a0a2d176a90ee",
+   "100644"
+  ],
+  "tests/gaokun_perproc_pace_host.cpp": [
+   "60227a08036e1f38b101756e9b8d1d5db63851590e344e8a522a9b9786de857f",
+   "100644"
+  ],
+  "tests/gaokun_physical_index_host.cpp": [
+   "3aff81a8e1975324a99534e20995fb4899ff1fa7d1a03b6ae8ca6fdc48138399",
+   "100644"
+  ],
+  "tests/gaokun_physical_index_host.py": [
+   "d2d4c51925ea3c88662a3f79c44494890720d93459679c66898bb0df09456b8c",
+   "100644"
+  ],
+  "tests/gaokun_pm_policy_host.cpp": [
+   "6f0f3b7c0979b7f25ff43ce4e5282ce1412a3ed59f61b7ca71d9bccb8a98626b",
+   "100644"
+  ],
+  "tests/gaokun_present_frames_host.cpp": [
+   "c72ebf73d97381b249072802eb15b0e47af81eec755426eeb256fb85b8127e29",
+   "100644"
+  ],
+  "tests/gaokun_present_frames_host.py": [
+   "d9c6e550717c17d26ea47dfc867211cfad7bf8368e5209264324eaf80c962c92",
+   "100644"
+  ],
+  "tests/gaokun_present_proof_host.cpp": [
+   "28b81143a891acb706d6cf6f131a1acd7f1acc05f0789d9a90a6c33fa3cb96bd",
+   "100644"
+  ],
+  "tests/gaokun_presenter_publish_host.cpp": [
+   "0ddc26c8a4e57586a919badba3d11c8dbaae8d0b866b160ef3986a4ea8444110",
+   "100644"
+  ],
+  "tests/gaokun_reference_set_host.cpp": [
+   "ad5c0ce8bcbf857635772b39d9e3e6835e41495cd767c54a685b36c3aa45fdc2",
+   "100644"
+  ],
+  "tests/gaokun_ro_cache_skip_host.cpp": [
+   "1b563ae5814c2d37a807cec76eecc6023e353fc02ab9ba1ef2606a2c49dff89d",
+   "100644"
+  ],
+  "tests/gaokun_scan_fence_host.cpp": [
+   "4ca896d499525c517e556fe0cf9dc22752571924f1e70d706ac0c62d501bc0e6",
+   "100644"
+  ],
+  "tests/gaokun_slpi_als_host.cpp": [
+   "34e8f9aa986b41737cb3fe58dd45aaec76ce33ee5e81138530bbdc796453f997",
+   "100644"
+  ],
+  "tests/gaokun_slpi_codec_host.cpp": [
+   "1c8cc6bec9316b44ca13a564c5178e10cd76fe06c574b8e58700daaa7f72070a",
+   "100644"
+  ],
+  "tests/gaokun_slpi_transport_host.cpp": [
+   "7a453400e2af9cabf7d02c5789ee97794fb2e3bc563ca494c944f90ac09e2810",
+   "100644"
+  ],
+  "tests/gaokun_thermal_map_host.cpp": [
+   "1c6f38ea4a559fc1460b2fec3cb61655996e7c29c71da06b732e86f8379c7a7f",
+   "100644"
+  ],
+  "tests/gaokun_touch_irq_host.cpp": [
+   "fce8ce0ce21952b6e377171d1c90e900cea6426fe12911d88ff3103b7f9ce552",
+   "100644"
+  ],
+  "tests/gaokun_touch_latency_host.cpp": [
+   "81765a843139fedbd79244caf7cdb226378b7919309b9eac5a69cdaf523f0735",
+   "100644"
+  ],
+  "tests/gaokun_touch_pitch_palm_host.cpp": [
+   "22d32aa8d903994c79d0c8ea69e6fcceda78424748ae8ee1017ddf818f5978a5",
+   "100644"
+  ],
+  "tests/gaokun_trackpad_host.cpp": [
+   "7ccce7a0b409e725b01aa31e6103f1c8d26f7528e3f9bb028498b1d89fa5a2f6",
+   "100644"
+  ],
+  "tests/gaokun_usb_efi_host.c": [
+   "c38f688a786b5c0da67bad5e7484ba4de91c79082636c24a4269d37c3434fd79",
+   "100644"
+  ],
+  "tests/gaokun_usb_media_host.cpp": [
+   "fdae12cd305e99b2461d8fe06a16f7abd174200d84be4b620aa8891dbbe01183",
+   "100644"
+  ],
+  "tests/gaokun_usb_store_host.cpp": [
+   "0d55cffcd03b68cad848e4734ca1418a0d863524ec60087311781f25d0c141e5",
+   "100644"
+  ],
+  "tests/gaokun_vm_fastpath_host.cpp": [
+   "088734ced95fcc4b8b6d04eb88090721825dda582928738a4f9c10a0477b9a18",
+   "100644"
+  ],
+  "tests/gaokun_vt_check.m": [
+   "861fb8dc7e90d47ba7f1cd8420f19ac9b646c08c6bb3ed06d229a63fb222014f",
+   "100644"
+  ],
+  "tests/gaokun_vt_evidence.h": [
+   "44f6c073de655181829bd44f3fe989cd23d0ad7402ba386359069bac8993e685",
+   "100644"
+  ],
+  "tests/gaokun_vt_frame.h": [
+   "4e8f7c75f30497d7cc38055eea43052f2c728b078eb8200b8df7a97ca21b4051",
+   "100644"
+  ],
+  "tests/gaokun_vt_play.m": [
+   "58e7bde71af494406d4789a0d909b8dd35a127a305f6cd5be61b7ed841384a5d",
+   "100644"
+  ],
+  "tests/gaokun_wc_frame_host.cpp": [
+   "7353cee4f0ca90246861fa167d2b98c6096fe1c00fb9016bccf273b2734c3b6b",
+   "100644"
+  ],
+  "tests/gaokun_wifi_msi_host.cpp": [
+   "e7e484818e4ab6664de33969abd2315255e1e3bbe46252291065953ba3c531dd",
+   "100644"
+  ],
+  "tests/gpu_dispatch_host.cpp": [
+   "edcdedd64c266617661b746793f3bd3dbfce3fe6a82ff24e4612a23c8f061551",
+   "100644"
+  ],
+  "tests/gpu_dispatch_host.py": [
+   "5faf5379b0487733dfa92552bdc9e75615f459c79a87123eb6f59d34c7e5845d",
+   "100644"
+  ],
+  "tests/gpu_retire_burst.cpp": [
+   "b6184a51edf7719c295746399a1ef3633f4f845ac36aea5808854ac5ac5ad01a",
+   "100644"
+  ],
+  "tests/gpu_retire_burst.py": [
+   "35ccd1e0721a0a2efc76f174739e726c7575d61b18264c0938e922eefb86eb6b",
+   "100644"
+  ],
+  "tests/gpu_submit_gap.cpp": [
+   "d56dfc7a4390e5a4f5be18056aec00cfb04d6278fb6855e577151d903f32d2dc",
+   "100644"
+  ],
+  "tests/gpu_submit_gap.py": [
+   "b1205ea39535108f38fcff175b14d1d4a341d5b42de80d5a8281ef753aec1ebf",
+   "100644"
+  ],
+  "tests/gwake_edges.inc": [
+   "e6e479957a4bb4ceb18e3fc3f0b3abc172688229efc861ce18b858f21417caec",
+   "100644"
+  ],
+  "tests/gwake_host.cpp": [
+   "65fe1bb3e52032b9c622c958f380ad8fcf3c4ae85e857fe7ad3e29fe9b378334",
+   "100644"
+  ],
+  "tests/gwake_host.py": [
+   "e555ff507dc93fcfdc835b8235ccbe279b4f3ac35595ad00fecb334621b044cc",
+   "100644"
+  ],
+  "tests/hbt_host.c": [
+   "3b093b744a40b82e4a8b73dc9b2deb31030d6272a8680a53f34f038a32bef854",
+   "100644"
+  ],
+  "tests/hcdsp.py": [
+   "edcb8355fae8adf16272f027b9d541de6392fa49986c5c748ba24e7951781363",
+   "100644"
+  ],
+  "tests/hcdsp_replay.cpp": [
+   "fc973645bc32d996fa284fb412c97080ea50fb58811d8900df9cb0d83a7bb318",
+   "100644"
+  ],
+  "tests/hid_callbacks/callbacks.cpp": [
+   "31480701c009621622291f03bf759beadd0375b1328c6923ba0b116a7d19017d",
+   "100644"
+  ],
+  "tests/hid_callbacks/host.h": [
+   "0c023aaeb7a9ad84deb92055c06fdb69b633417a0cfee676c6d97dfc08d20e95",
+   "100644"
+  ],
+  "tests/hid_callbacks/if0.cpp": [
+   "4bffca3b34da67dfbf8e892b5a5cb394349699584846974f8725f902e990cc8d",
+   "100644"
+  ],
+  "tests/hid_callbacks/integration.inc": [
+   "439e1a29d40bc0777a5da412e0d599d36f276dea53672cf1cf2a2c13cedda3ed",
+   "100644"
+  ],
+  "tests/hid_callbacks/lifetime.cpp": [
+   "54e0a5e1cce0db23bfbfa8898f55e54add7caaf224dfe6aad7b565c184a076eb",
+   "100644"
+  ],
+  "tests/hid_callbacks/run.py": [
+   "42f9ba05fb8a32b783bafcd641ded318ad67f28568c5a3c377c0a3c6e808da98",
+   "100644"
+  ],
+  "tests/hid_callbacks/slow_reconnect.cpp": [
+   "b71b6c4dcbde6780382fdc42fdad17d695ae0b8d2553c74f330f52b5d6fc52c1",
+   "100644"
+  ],
+  "tests/hid_callbacks/slow_reconnect.py": [
+   "3c5ce200ba0e1f39c97ce0865405e348882e2587d67973f6bab1f3ef1b53f870",
+   "100644"
+  ],
+  "tests/hid_callbacks/usb_keyboard.cpp": [
+   "3feccd6a56f78cedf397d64c9a2bbeadc37824ba54371c820443b84fe4eaf7fb",
+   "100644"
+  ],
+  "tests/hid_callbacks/usb_keyboard.py": [
+   "845e1d424bc34588055acb17351e176a044b5058a1b3e25c1330885e57d5fcac",
+   "100644"
+  ],
+  "tests/himax_digitizer_replay.cpp": [
+   "7eaf53ab5516fc358e5dc5a29880994bf0c88de08146097f1f90dcade44690b7",
+   "100644"
+  ],
+  "tests/himax_digitizer_replay.py": [
+   "1cee2c746c0d1b5277d887e805e3e9faaf8123955724a0459a66be761af0a2d6",
+   "100644"
+  ],
+  "tests/himax_drag.c": [
+   "591716718ea0765976b1e92cf7dc837867e2da278f5463876b54d15ece07a945",
+   "100644"
+  ],
+  "tests/himax_drag_corners.c": [
+   "465a454b4cdc5dfbe4d00b31673b80556c680429f7122c20f658f6ecb1c30b55",
+   "100644"
+  ],
+  "tests/himax_drag_corners.py": [
+   "cd50ff70ad1dcec2f820c4d08cae6076ff570abcb6eb475d2ac823d74fc371b8",
+   "100644"
+  ],
+  "tests/himax_drag_holdout.c": [
+   "00daa8ac5baf86e3cbca1f99b961864cf69d53032bbf73393e2065e8b3241baf",
+   "100644"
+  ],
+  "tests/himax_drag_holdout.cpp": [
+   "8fe896d5f368bfb1c67ffb0080b4bd09034d7d82c8e2656c9eede440a494b2c8",
+   "100644"
+  ],
+  "tests/himax_drag_holdout.py": [
+   "f162402db31ea6d021530ccc6a9cb04928a36071a34cd6ca817ce54f3988e8eb",
+   "100644"
+  ],
+  "tests/himax_drag_paths.c": [
+   "f4aa12b45d8a4b65472705cb78fd7829c8c5a3c2910430dcd3027b9dce75cf0a",
+   "100644"
+  ],
+  "tests/himax_drag_paths.py": [
+   "c8b088f4ac8395b11f8d4f9d7e1f1b46cbbfb4aa393d66d3691f248436b481d4",
+   "100644"
+  ],
+  "tests/himax_drag_pause.c": [
+   "e839f50955fe216578e493664dff2aa7373458544f8a3a4c0ba1712790c72b03",
+   "100644"
+  ],
+  "tests/himax_drag_pause.py": [
+   "b19889c858cf6f0e93dcb84da2c7b9bc11a7918ef5a30eb062553ab03efcb7d3",
+   "100644"
+  ],
+  "tests/himax_drag_pause_hid.c": [
+   "4eb013109da778dcb89da1b148a7680012f829eb243b85650574634d6737e7fb",
+   "100644"
+  ],
+  "tests/himax_edge_adjust.c": [
+   "f41e1d2d27629be3bf77ffa16c1943b69b9df15bca2dde4326e88f03f092fa33",
+   "100644"
+  ],
+  "tests/himax_edge_adjust.cpp": [
+   "e525ac89020a7447b699fb684cb59a99134822f369f505fd7c5e11c5956016f9",
+   "100644"
+  ],
+  "tests/himax_edge_adjust.py": [
+   "949ab9dd345f29706cc5e9824ef6cebbe9cf694d232e72f5975712a921332ad7",
+   "100644"
+  ],
+  "tests/himax_gap.c": [
+   "38aab060d38c197ec747be14510fa9c2adbfb43ca0332b96bfc782e7cc72d34c",
+   "100644"
+  ],
+  "tests/himax_hold.c": [
+   "e6ff2f19a3d431afb2208d6f9ec8afaaa7572900ae172cbf740d0680b1d90d29",
+   "100644"
+  ],
+  "tests/himax_motion.c": [
+   "afb91203302ea73cb90d8835edab2bab45bd82b2b42315122546cd6376548061",
+   "100644"
+  ],
+  "tests/himax_pen_interleave.cpp": [
+   "e0c5c89db1b3841f1d17bbb67b97f3cc87f37b15f2cd15ce296d917277d7a625",
+   "100644"
+  ],
+  "tests/himax_pen_interleave.py": [
+   "81a5d404d3e4b4a185588026d9d9bf77d51fb82f03569c5bd0467bd9c71ffd9f",
+   "100644"
+  ],
+  "tests/himax_spi_interval.cpp": [
+   "97933443a47b1a64b8aaab922f899992fee06cd6ba717acac970cb9d4a615aea",
+   "100644"
+  ],
+  "tests/himax_spi_interval.py": [
+   "e28faca342b5f83d3a933e06b413848853d4a7301559f0c29ac1da13521518dc",
+   "100644"
+  ],
+  "tests/himax_tablet.c": [
+   "8bd574378a64e1af6d3d1e4e307fed44d304f1546161b0eb995a73b06cf7b7bf",
+   "100644"
+  ],
+  "tests/himax_tablet.py": [
+   "300e7922523970f6bf8fa991a0de4f2e511f07b581e7c642838907e5524345db",
+   "100644"
+  ],
+  "tests/himax_tracker_host.py": [
+   "3b5fc076f62d1eb416567e2ded1823267e03a50e91dfaaf822b939ed228617b7",
+   "100644"
+  ],
+  "tests/himax_turn.c": [
+   "3a8feda926e4bf985eaff3253cb59598bfd9febe2244bc079881a0976bc5d543",
+   "100644"
+  ],
+  "tests/hisp_raw_route.cpp": [
+   "96faa5736f36b2993be159e1853fe4095e6d2d564f33202d89fcfbc239d11a15",
+   "100644"
+  ],
+  "tests/hisp_replay.py": [
+   "60cad2162645634843d717d90e19be7e7681e50bef66a6fecb8cafcd4784a55a",
+   "100644"
+  ],
+  "tests/host_dma_tables.h": [
+   "c109bcc310d900716eacc0bc99d7b824dce2173bf9a2be382df42d368d5d454c",
+   "100644"
+  ],
+  "tests/icdsp.py": [
+   "72a70cad0b08d0f7260418aefa2ff0cd34f204fb7aab0895ebdc3af29fb8d7b5",
+   "100644"
+  ],
+  "tests/icdsp_glink.cpp": [
+   "96cc6d256f086c7fd683de69d8ef71bc4451b1d27a6f251e0a6ac2bcc9e7e071",
+   "100644"
+  ],
+  "tests/iris_queue_load.cpp": [
+   "3be9eb37c524657585fdd7291f58415eb856d360f7f519c6e47a666ebde839ed",
+   "100644"
+  ],
+  "tests/iris_queue_load.py": [
+   "4da125778ff1a15db037c8b5c323f00d3975e533aac1e2c53dbb11c9d45039b8",
+   "100644"
+  ],
+  "tests/iris_runtime_host.cpp": [
+   "17d1389b88cb3be016685a0882808ce7fc115ccf2e849c5d70815ec256ad1f3e",
+   "100644"
+  ],
+  "tests/iris_session_host.cpp": [
+   "a787760312005e8ed3077087d354f6e6ba340262f97c32894494a0ea6b825422",
+   "100644"
+  ],
+  "tests/iris_teardown.cpp": [
+   "b2f7ff6f54e6d7b1c1c71b585caae9b835716ad6c8538ec319196fb90e00f36f",
+   "100644"
+  ],
+  "tests/iris_teardown.py": [
+   "c8a5b490890fd4b4d1886e80c3a1f92a5df490091004fe8660d199d22a3725c6",
+   "100644"
+  ],
+  "tests/iris_vt_lifecycle.inc": [
+   "599a7c4fef82f26bc1ddbd7b35708f2e43b10336a501f9334d15e09427590c84",
+   "100644"
+  ],
+  "tests/iris_vt_mock.inc": [
+   "64cd5a0fece588e6dc0de4e03122cffb5881799a09462ec84043182f1b489864",
+   "100644"
+  ],
+  "tests/iris_vt_suite.py": [
+   "8c7f15ad1ddda834073ec0e657b1cc14aa30e5eea91c3aff3fe2f7c1572c6cf6",
+   "100644"
+  ],
+  "tests/jisp_raw_holdout.cpp": [
+   "b6522d29aaa1342ccc4b605fb8a578ccf76c0d266eb386a945081e060c6d00c8",
+   "100644"
+  ],
+  "tests/jisp_raw_lowlight.cpp": [
+   "8dcfa0a2389842b5273b54343de34ac099e2d0284c9cbdded9877cfad1f75bab",
+   "100644"
+  ],
+  "tests/kbtlink_host.cpp": [
+   "fb20897dfd68181ef481eebba73358c78ac79519f377a6746f5eb78058583d8f",
+   "100644"
+  ],
+  "tests/lhci_host.cpp": [
+   "1d6bb8ab790704e2717df49f223e4511f18f4df2f9e523a83e7863d0328824ef",
+   "100644"
+  ],
+  "tests/lid_power_replay.inc": [
+   "b458a5502581216124737761f56d7c9a299eb835916968a65d88890356fbc038",
+   "100644"
+  ],
+  "tests/lid_power_replay.py": [
+   "32a3999256dd2ece63c43e328674f4c6e6e268528119cf5da00a7a28a743aca6",
+   "100644"
+  ],
+  "tests/metal_b2t.m": [
+   "8405af975d5bbdad7f6ab9c7d5c81a0ff595a635130c009342a937bcbd1086ee",
+   "100644"
+  ],
+  "tests/metal_surface_views.m": [
+   "c67b97feba7c4dddc02f29fb9e1141a345742a7db862bfd5c61908c73bb81dbb",
+   "100644"
+  ],
+  "tests/nm_a690_air_cache.mm": [
+   "0113ab2d0855902156a9ef24839f89698f0e6795b7d88aaf3eac16c0f5df6fe3",
+   "100644"
+  ],
+  "tests/nm_a690_color.metal": [
+   "371bd2368574850ca5b3849395d2977181df62bce07a532e4ca2626ef05ae853",
+   "100644"
+  ],
+  "tests/nm_a690_color.mm": [
+   "d0aeff3d92bda1f3280207ea88a3df20e4ab09c64d1e3557c5dcbca34c9ca632",
+   "100644"
+  ],
+  "tests/nm_a690_e2e_host.cpp": [
+   "45075e5d9b0a5b9b5f361ddf57e5171d91fdb01622eb76966180a5ad5d78ad28",
+   "100644"
+  ],
+  "tests/nm_a690_finale.mm": [
+   "637544a615de73387daec9fe105e86e3c21f8309bca24d3cb7b41351c2748871",
+   "100644"
+  ],
+  "tests/nm_a690_heap_ubwc.mm": [
+   "83e1e34df6ade99a1c8241a440e6bc04d678d30cac9257de5a562908cbd29f74",
+   "100644"
+  ],
+  "tests/nm_a690_pvtmem.mm": [
+   "00fa0f30acaf323120cc92db1a15bd340ae794e7e06da740e5a8390bbf4fe77e",
+   "100644"
+  ],
+  "tests/nm_adaptive_wake.cpp": [
+   "f74b5005c63a0d17135fba7fc7c5fda89c16feb620204500b3646a74b38577f3",
+   "100644"
+  ],
+  "tests/nm_air_rotate_host.cpp": [
+   "f879385f3577b56c56537598d4ceb066488c251c82e02a304e60991a57a94666",
+   "100644"
+  ],
+  "tests/nm_air_singleflight.cpp": [
+   "2ec0a825e5999e511ac2df6a1e7f68f1e99f70cec777056d38b2a336838bdd62",
+   "100644"
+  ],
+  "tests/nm_private_tile.mm": [
+   "aa55ffbf40d850244865e564d4be8a59401d9935ac7ccc8c4957e84686dcafcd",
+   "100644"
+  ],
+  "tests/nm_rotate_queue.mm": [
+   "a4de3f813c85262093b97c3da5691ecc68d96fb9fa2b3fb829940f49290f4a8f",
+   "100644"
+  ],
+  "tests/nm_video_reuse.mm": [
+   "6df9945f90f91998ca6df9deebd0b610ae73b76e7e40aa9a3132d099b59228d4",
+   "100644"
+  ],
+  "tests/npu_checked_dot_dnk.cpp": [
+   "5f92a5ffb3a9ba80dabe3a545bf98ac01f69083a52c48d468775fe5acbbc5522",
+   "100644"
+  ],
+  "tests/npu_checked_dot_host.cpp": [
+   "3830f8fca8bc0491b8e1a68f49a8881ceb30c6c45b048dfdd1c004cba2737ecb",
+   "100644"
+  ],
+  "tests/npu_dot_session.cpp": [
+   "22d85fd2e76a5b175b16bc5cb288cb8eb9d8a00f337706b2766a3988bad6ae45",
+   "100644"
+  ],
+  "tests/nvme_tune_host.cpp": [
+   "b22721c76f7ae858320e6d836cfd86ba08876bebc4683aaf107d6a5a62b77bb8",
+   "100644"
+  ],
+  "tests/nvme_write_wake_host.cpp": [
+   "c4c15588678c062637c5694f6da56d53536986ddedf17a5faef6ec4471602388",
+   "100644"
+  ],
+  "tests/ordered_display_host.cpp": [
+   "7aeba14b2eea306316fb4205bd4e03dc8c09e13faeb5f2d8a7b524e51e7e198e",
+   "100644"
+  ],
+  "tests/ordered_display_host.py": [
+   "18f9821097448d7fa275fd7643c29b85334efcc70021e6ae36a1c77bd90b9955",
+   "100644"
+  ],
+  "tests/ordered_waiters.inc": [
+   "e42bd4c390ca232a03f17c99d9d67fe329ba1f7dff629d3ffb170c03bc3a06f3",
+   "100644"
+  ],
+  "tests/panel_lease_rate.inc": [
+   "0dad008b222fd2b44a24049a868d5af658508678eec7da2df885e85b764b93cb",
+   "100644"
+  ],
+  "tests/panel_lease_resume.inc": [
+   "6b1fdefd35c2f4fa8228cbd73d29e5fe9ac1060e855cb67bcba396fd26ecba26",
+   "100644"
+  ],
+  "tests/panel_lease_resume.py": [
+   "dc5acd5ba4c1662cf62c6e24a905f559a8f2e3d40974fcb03a5f09539758c7c3",
+   "100644"
+  ],
+  "tests/panel_tune_host.cpp": [
+   "4c259b5b82e1afe425f71df7df56234fa36a0f13a9a1408e6c9ecfabff527b18",
+   "100644"
+  ],
+  "tests/pen_dispatch_host.cpp": [
+   "871db43d469c6a5d55afc1faa683a3e085273dc44ab6f947bfbede170dccfbaa",
+   "100644"
+  ],
+  "tests/pen_input_completion.py": [
+   "81a9b4bda86e0da885e12b5f75408737d04c57b46f22020ca446f9258179ecfb",
+   "100644"
+  ],
+  "tests/pen_input_host.cpp": [
+   "2ed21b1bb07ce1a05b9d63ae4b6d1c0052694c9caf55cc293cb6b172d2ecbad6",
+   "100644"
+  ],
+  "tests/pen_input_stop.py": [
+   "2c1b941dedd1fb08d839e5528bfd83032b050929e456a58a5b98774975123e11",
+   "100644"
+  ],
+  "tests/pen_master_host.cpp": [
+   "b56554f7ec45b239ccec203a4a47cd89a03e0fbb95cee0d7dde2c989707eb5f5",
+   "100644"
+  ],
+  "tests/pen_master_oracle.c": [
+   "00c7194f3a3c7fbe4a77fa455a7e2b5d3ea36492c09970ab4c665191b18eca04",
+   "100644"
+  ],
+  "tests/pen_pipeline_host.cpp": [
+   "2f69163d2f02e3029d85fe3c400e7121e59f39684e5166692bd85bf842702d71",
+   "100644"
+  ],
+  "tests/pen_platform/GaokunPenGeniLease.h": [
+   "d5601bf43a3f25815416596efc83a285ba9d9dd037695b501bb2c83ebb7606b1",
+   "100644"
+  ],
+  "tests/pen_platform/GaokunPenIf1.h": [
+   "3296ad87c916a0392ce34d1b69a002ca6a6d93a640524e0c7a11335eb21c1fd9",
+   "100644"
+  ],
+  "tests/pen_platform/README.md": [
+   "dc92c03cb32fbdc1fcd65269b630b09cf30a983f2eaea0446538c501bc4f859a",
+   "100644"
+  ],
+  "tests/pen_platform/events.cpp": [
+   "f358331ed94d0eb2ad9602b110f2ef8ca2382eee2d61812dba95756e2ade4d7b",
+   "100644"
+  ],
+  "tests/pen_platform/lease.cpp": [
+   "c1bc2e37898766be1f117ac7cd2de36c3a8c595cc06d5ddf8e7f69f230fcc29f",
+   "100644"
+  ],
+  "tests/pen_platform/pipeline_host.h": [
+   "0a3e612e5da2e6c65916de88a5e69bf94fba206c3e0641b6b751899014bec926",
+   "100644"
+  ],
+  "tests/pen_platform/recovery.cpp": [
+   "37e9bb4e5ca39f8c3b1db212117f59e32a0cd576db12e84699b7264b91d03008",
+   "100644"
+  ],
+  "tests/pen_probe_host.cpp": [
+   "9bfa0363071400c52db7aed246955c32aafffdc3dadf64c9da6c8a8ac93de678",
+   "100644"
+  ],
+  "tests/pen_short_boundaries_host.cpp": [
+   "76e3a890a6fcd98786937942013a4623d7e7541639d0b47b7fc4c9d88aee72ee",
+   "100644"
+  ],
+  "tests/perf_loop_host.cpp": [
+   "26471c5613e4bfba9de8b8ac3885ce4a3788a26b42677e79ec294b68cd0a4619",
+   "100644"
+  ],
+  "tests/perf_loop_host.py": [
+   "aff52d7b8fe31a395bf6df5258b47d360f6f7bd0cbeb516c7dde364efd499063",
+   "100644"
+  ],
+  "tests/pframe_host.cpp": [
+   "c44c30806a1595cb9b30821ddf490d9bd0658150fdedae8f7d0f2a1fbc507c51",
+   "100644"
+  ],
+  "tests/pfuse.md": [
+   "f7006a34044b81db1a1c7f9b86dc6d081e53e525b24c71a93030174442b6ca36",
+   "100644"
+  ],
+  "tests/pfuse_host.cpp": [
+   "2053c9c737adfd2df455e509a3d503ead0adbbe5df19b9e0159d7db484ed1d59",
+   "100644"
+  ],
+  "tests/phid_fusion_host.cpp": [
+   "8dbadaeaf7f1b5a7f22b5338939da4ba32e12b11b776345c15af472211d2db81",
+   "100644"
+  ],
+  "tests/phid_host.cpp": [
+   "12338d6405a098ee3b452e4d3c5f8df3ee70bfe29e6089aa535518297623a327",
+   "100644"
+  ],
+  "tests/ppeak_host.cpp": [
+   "0e76652115d221d9b74a23ab428a8a08d8a87e46bd5c2757a4928339cffb6367",
+   "100644"
+  ],
+  "tests/present_tune_host.cpp": [
+   "7f6eb2898af6a1ba91a55343d6758b88c2618166a120cc295f52eb9fd9bda7dc",
+   "100644"
+  ],
+  "tests/present_tune_host.py": [
+   "a9d358388d5e8cf7374a83bd4d6775c82789ad91cc31438cacc1c0a169b96bbe",
+   "100644"
+  ],
+  "tests/pspitx_host.cpp": [
+   "8dbed31ba6ce42de6b32cfe42e6ba0aa0e429a0d102214c40b3c5652ebac6e0f",
+   "100644"
+  ],
+  "tests/pstream_host.cpp": [
+   "1347474cdc630b283b0da32d8da4b5bfc4f3dd7bff5b9fdd13b2ceeba1df9146",
+   "100644"
+  ],
+  "tests/qca_uart_host.cpp": [
+   "319717c4d3a99eb3c33e83417fe6e3f760d43e89dee4187bb913a257295a836c",
+   "100644"
+  ],
+  "tests/rbt_bus.h": [
+   "868bf84430850c4bfa3a9c8e3435d7a4e569b157b9b5da15d466f80bdf4df506",
+   "100644"
+  ],
+  "tests/rbt_ibs_host.cpp": [
+   "96f6d023c17bc5e419efcc446129067370db7113abfc3611425263b53d84e7b6",
+   "100644"
+  ],
+  "tests/rbt_recovery_host.cpp": [
+   "c0c55667b2c972a29474174563ffeb56536c6c5b007c340b17e5daf902fee1a0",
+   "100644"
+  ],
+  "tests/rbt_uart_host.cpp": [
+   "f704d72c4b74bbf28a4b474614db6ef1e4098d5946f03abf172716f8ad715b13",
+   "100644"
+  ],
+  "tests/replay_nm_a690_patches.py": [
+   "b3741d0f21111d7515e58e7fd9d03e4c212663279d5ace8c8ef4b91ad9488401",
+   "100644"
+  ],
+  "tests/rotate565_bgra_host.cpp": [
+   "88ac11f2750ec15359d98c14455dbc00ff4683cb4b9411eb0019ffbcbc3f7cc2",
+   "100644"
+  ],
+  "tests/rotate565_tiled_host.cpp": [
+   "7529d225b16717b1be21c567b8ec37602afec57ccd74c64bb452484b50b6046e",
+   "100644"
+  ],
+  "tests/rpad_host.cpp": [
+   "06db116fffc7511e5acbf73386ce646578f80ca64e7f0eaf33c5f18dd121c887",
+   "100644"
+  ],
+  "tests/rpad_host.py": [
+   "eedd31732fe401f7ced7711034ccbb6e8b33ef46f6816237f537cdaa1abdeb91",
+   "100644"
+  ],
+  "tests/run_dnk_dot4.py": [
+   "d8c496446f7f232d36394af41c13294237df512a0009fe8dd688827c9deb7ffb",
+   "100644"
+  ],
+  "tests/single_loss_replay.py": [
+   "e12ec92acd1eef8f572678a42f15fb1ba977a7a081b7f2b50c34bcf62f1e70ba",
+   "100644"
+  ],
+  "tests/slbounce_host.c": [
+   "3e32348c15e94c0a67670703e6730e8f9242b1b773ec87d1ef915d5f59988090",
+   "100644"
+  ],
+  "tests/slpi_dma_host.cpp": [
+   "6eae050d950d11f2c53073640076f34a807c73aca3d42833b46a8560c47a25d2",
+   "100644"
+  ],
+  "tests/slpi_resume_host.cpp": [
+   "d35d70e3d066d4ce8b08ef6bfae551ec4a9566dd87cb657110479621ce8d2c62",
+   "100644"
+  ],
+  "tests/tcad_host.cpp": [
+   "81e2593f574f9148b13c1846ba57253a30a59f1bd8a302c94a34c256588165ed",
+   "100644"
+  ],
+  "tests/tdrag_compare.py": [
+   "3aa905e80ef782624f9910d7046e789a16d2f708d0b2b993f0f3f0ca6bb74a75",
+   "100644"
+  ],
+  "tests/tdrag_host.cpp": [
+   "5048948ff17a91952c8e7844337131c6a0edb06be063e773ec5ede32b778b1ad",
+   "100644"
+  ],
+  "tests/tdrag_peer.cpp": [
+   "4215fdced8a18d4cfe5a1512a18145ba6145efc0b57c602106c268ca64e844b1",
+   "100644"
+  ],
+  "tests/tdrag_peer.py": [
+   "c30506f21effadf01b81fe875774ed9d5970a59a0a7d773d9229bfeaabbbe9da",
+   "100644"
+  ],
+  "tests/tdrag_taps.cpp": [
+   "004b4106a9134c4657a2fa401ff068f9937a210ea4564a2fe65cb3cc65f45bad",
+   "100644"
+  ],
+  "tests/test_a690_air_ir3.py": [
+   "ad049a140b4655e3dbc8f694695008daf68c73668e3aeca027336ad4b6dc5511",
+   "100644"
+  ],
+  "tests/test_a690_memoryless_fusion.py": [
+   "0719f0b1e20d3de61b3c1c8d9787fee7d07d8771af6a8284d436b0cef13465d6",
+   "100644"
+  ],
+  "tests/test_a690_pm4.cpp": [
+   "c3a1f29f3d0e9ba836931bab79b51c4363dae865024d673861a4a7d853ce0e1f",
+   "100644"
+  ],
+  "tests/test_adsp_trial.py": [
+   "3c2d491f4c5e91af97fa2f61edea983fbd6eef0b35bdf9e4af7f22a9a6346dfe",
+   "100644"
+  ],
+  "tests/test_armcpu_spi_spread.py": [
+   "0ec11d254980aa060a9f5892015c19171f1d5d620ddbeaf977435b5272d145e8",
+   "100644"
+  ],
+  "tests/test_batched_refmod_tlbi.py": [
+   "3713d36cfad160dfd10022baa206c2653af9c436c279519f7310049ae37528ea",
+   "100644"
+  ],
+  "tests/test_board_rtc.py": [
+   "b6b3d7ce2f52d6a1561aac7d625e170cec46369426784463ec581ba00e9a89f1",
+   "100644"
+  ],
+  "tests/test_camera_board.py": [
+   "956a094329a63f4af01b7ebbf174f6beccf714602f5814b69426f26499f2b035",
+   "100644"
+  ],
+  "tests/test_camera_conflicts.py": [
+   "b936ec055bb82d4acf414131e54b5cab3f158fe5f468c502d08e0c98fe7d665f",
+   "100644"
+  ],
+  "tests/test_camera_providers.py": [
+   "78885d2c370c4ebae9fbb2a9200ce11539e4cbc500234bffc9e8596201a1de21",
+   "100644"
+  ],
+  "tests/test_camera_sources.py": [
+   "bbf8aae9e27296545f7b5668e6e5fd30547519c6e15eecc6d53da18232543887",
+   "100644"
+  ],
+  "tests/test_desktop_addon.py": [
+   "f0b1f645e1c936d22332d4b8500023beb1cda89ef734fce4b2e0d78c03d91ac8",
+   "100644"
+  ],
+  "tests/test_dnk_dot4.cpp": [
+   "982c4abf65f1e211689537e2e50b0a4b0d88f04b96f8585be7352055fc865726",
+   "100644"
+  ],
+  "tests/test_dpu_pcc_integration.py": [
+   "4d644e37350eb6bbff8019f8d51304a17aceebc7744ff07d375fabc732d3b59b",
+   "100644"
+  ],
+  "tests/test_edge_scheduler.py": [
+   "cbb8816142a1d7292ea0c296a70465464e7ebb09de7b2d3031b96c2c490f3e07",
+   "100644"
+  ],
+  "tests/test_efi_pair.py": [
+   "07ee5bb1c3f1f5a97f4d520d20abaf7ce86322f0a450ae7d71262ce949694687",
+   "100644"
+  ],
+  "tests/test_epss_integration.py": [
+   "3c66aaee8a37522321a676579eeb3765776b895adab96ad1b01d60f0dfdb7bbf",
+   "100644"
+  ],
+  "tests/test_fast_timebase_traps.py": [
+   "03d51df18102b12fcd44df7c4dfa7f8e7ff58751ba398ed8cd16be583b0c7c62",
+   "100644"
+  ],
+  "tests/test_gaokun_bt_adt.py": [
+   "36238c1b4ce6163097510d107e4c3e24e7182ef66a9fe3c7072cf52359ea19aa",
+   "100644"
+  ],
+  "tests/test_gaokun_bt_build.py": [
+   "37c099ae90e22f62f03e0760078eeea4cf9e2e523f31ff51db682174f3dea1e2",
+   "100644"
+  ],
+  "tests/test_gaokun_bt_job.py": [
+   "ed489e0d34b35d89ade45a022831ebc33be1c15a600245e0d87046bf1c9cac9e",
+   "100644"
+  ],
+  "tests/test_gaokun_dp_aux.py": [
+   "f78d3262e0fa7de7fd7b6f217f0695eaddf6cafdb1e17c9e20aa86f58a89e4ca",
+   "100644"
+  ],
+  "tests/test_gaokun_dp_bringup.py": [
+   "664fdb1b4ff5271621eac04bea332679461d31dabc729f61e54cbe67b7347e1d",
+   "100644"
+  ],
+  "tests/test_gaokun_gpu_menu.py": [
+   "a0f7cfe884cf463e4d35bafc473f3647275f94ec131f392adcacce6b93500d63",
+   "100644"
+  ],
+  "tests/test_gaokun_module_manifest.py": [
+   "05bd9f9332c3bded60ae7d50b4242959f6d0005a47ce269c47015526631fe5b5",
+   "100644"
+  ],
+  "tests/test_gaokun_pace.py": [
+   "976db2876f7f9cf6960521fb5b3c34e5cc4b4998ddb7ecc12f371dbdbbe15d82",
+   "100644"
+  ],
+  "tests/test_gaokun_parallel.py": [
+   "f29d181662e7601ca289aac915d6c12c88a3b44c32ee0890b0ea9e0e18aee609",
+   "100644"
+  ],
+  "tests/test_gaokun_pen.py": [
+   "063591dd6350a0c52f790246a85eed16d46c40a75c1fc1cef53dd12877789dff",
+   "100644"
+  ],
+  "tests/test_gpu_appusage_stage.py": [
+   "2937fbaff0398eda3d76e83f48b9db732a5214f249aa0a8fa42168ed8a08c514",
+   "100644"
+  ],
+  "tests/test_gpu_ifpc_stage.py": [
+   "850bf8b6b383e3c2ec7d63a6aaa7065eeecd16478edef732cc6cf4691d4a3aa7",
+   "100644"
+  ],
+  "tests/test_gpu_snapshot.py": [
+   "d95186e8f85d38da8555e631e4ba2b8a153d764e2abd14ca8caa8ded4a4a54ce",
+   "100644"
+  ],
+  "tests/test_gpu_status_stage.py": [
+   "1d93b9d88fc88d4829a1e8b637dfa8ff478374c44da15c3d75e3d69003e87160",
+   "100644"
+  ],
+  "tests/test_hid_sensors_integration.py": [
+   "68dbbdf1ace4afe54d6fd77a61dc6125cb1b501ca524f1ce9251a68aa99de2bf",
+   "100644"
+  ],
+  "tests/test_hid_startup.py": [
+   "c76cbc594a565c7891aab1471cd07a8cc9e015fa4018623a63059fc14266976a",
+   "100644"
+  ],
+  "tests/test_ipcc_integration.py": [
+   "403daf70b2146e21d2ba5930dce9f65eeb6e8a7eb16eaa2087f4799d0d62be94",
+   "100644"
+  ],
+  "tests/test_lid_standby.py": [
+   "883b7ffa76cfe70dd4188a9f72e08b0a81556e8f999f85cf8cbd18d2663f1445",
+   "100644"
+  ],
+  "tests/test_make_shared_apfs.py": [
+   "0dd785de9e95c7700fe4266fce479f39f564ccc097e1b6914717dcd2fc0eba06",
+   "100644"
+  ],
+  "tests/test_nm_objc_a690_device_props.py": [
+   "5ea6f958e41ef8d0d83dc16736695dc912b7030bf0d2ca97b632377afa9b0def",
+   "100644"
+  ],
+  "tests/test_nm_objc_bicubic_linear.py": [
+   "4285e1a9409764df9fc45ca0eefb5407317bfc7032c2afa1d93cb7d1cd5dfd88",
+   "100644"
+  ],
+  "tests/test_nm_objc_gl_depth_range.py": [
+   "87b7d775165675c7c81416cea31578e70e3f9b0fad34309314076ec7e37fdefb",
+   "100644"
+  ],
+  "tests/test_nm_objc_lockfree_contents.py": [
+   "a7d1600074a62f49d3eefd1ec14d35d05feded82e1116ac4778383ae03f986fb",
+   "100644"
+  ],
+  "tests/test_nm_objc_resource_completion.py": [
+   "080f88b915b20a73add1985dc87414ad62bb3ec30d40fbabe3cb18c007ed4d56",
+   "100644"
+  ],
+  "tests/test_nm_objc_ws_async_ro_shadow.py": [
+   "b99b88845dc3f0792f0472322061d2d1a4fcb001f41b3ddae7e56e79eae04cdb",
+   "100644"
+  ],
+  "tests/test_npu_board.py": [
+   "191c9321425c69d50a263b1f68ac9a04cde6ca69fbfa6f2b02f02590663eac50",
+   "100644"
+  ],
+  "tests/test_npu_counterexamples.py": [
+   "f1c99c830e1148c4fc047bbe6d1d4ebf65b9f1001e48b5f93bd8ad995a127f00",
+   "100644"
+  ],
+  "tests/test_npu_providers.py": [
+   "4953e0480cd4eede8e645871159c015b41489b6867d7a1f49a227fc8e6d48ee0",
+   "100644"
+  ],
+  "tests/test_npu_sources.py": [
+   "7eb951ac2bb1c7f0c96cd340a5dbd4fe659b4b2791bf9840508a1706dc396dc8",
+   "100644"
+  ],
+  "tests/test_nvme_block_props.py": [
+   "ba62d5c78a1fb5bb52437ebe2d9f45ab65b4554b951e6001c9cd2638192cd776",
+   "100644"
+  ],
+  "tests/test_nvme_esp_tool.py": [
+   "f7e6595eac281d8892c5c03f0eb0fe1c4c47263162b68554c5fba900de5ddf68",
+   "100644"
+  ],
+  "tests/test_nvme_write_wake.py": [
+   "1fdf83bd5807f5e05eee5a44c0a343737c3430a7069aa7b2236f699418552cea",
+   "100644"
+  ],
+  "tests/test_pen_dispatch.py": [
+   "914b4a11bf46b3eb0236cc406c44cc018b3e54e49f3d6f14962366799f01e6d9",
+   "100644"
+  ],
+  "tests/test_pen_palm_handoff.py": [
+   "8636bf5550d26f3fff4033e7ba69fbfa2b6e16332d9ac732f0601919349d3149",
+   "100644"
+  ],
+  "tests/test_platform_serial_and_mem.py": [
+   "55b11b21b7560d842b72ec1e6c67e7a77b5abcdd3d3760d6ecc14e466725ee87",
+   "100644"
+  ],
+  "tests/test_pm4_a690_linear_a2d.py": [
+   "acc868812a2420e6e154751dc37fb44ae11c90da7a68c32ac2ab2dfc47a57b11",
+   "100644"
+  ],
+  "tests/test_pm_policy_integration.py": [
+   "6a9ac3997bac4af1a5ad1af5742e276588465822f53ecd7b4e1841ca9ce47f76",
+   "100644"
+  ],
+  "tests/test_precise_user_kernel_time.py": [
+   "ebce31ca7eb6dfdce0a282912f6b08cfd2be1bf9c3f26fb0978efc8cd1c0da34",
+   "100644"
+  ],
+  "tests/test_public_input_boundaries.py": [
+   "cff1e86f3dac2674fc24d8e3c6ca6fc3c993ddaca6c3a9dd52f931d9c98c54a5",
+   "100644"
+  ],
+  "tests/test_sleh_irq_null_guard.py": [
+   "fd4f6c59b70a4e200f2095e6ab62630556e02498c387e7453d10e3172c6adf2f",
+   "100644"
+  ],
+  "tests/test_slpi_als_integration.py": [
+   "b5a55f0ae7f79c328b56f59e218cdd123418c6bb6231b57b94ea2fbf2d913a99",
+   "100644"
+  ],
+  "tests/test_slpi_integration.py": [
+   "7f22ceb87ee35282c009cdd8e9b7273b22143aeee05c923d6043e6b3815854c5",
+   "100644"
+  ],
+  "tests/test_slpi_pack.py": [
+   "73e655df105f998f88dcfac96a6d815d9ac4d08540da980a4544e671c5567608",
+   "100644"
+  ],
+  "tests/test_slpi_resume.py": [
+   "f9ad3c57ee63ad7f2a61d95c123f93a99501d01277fda5cfe00d22dc30581c34",
+   "100644"
+  ],
+  "tests/test_system_keychain.py": [
+   "a4b5ebdf9c4b07f5266a4476ac114c4a8978faf47090385fbbf41a2c3f9e8a52",
+   "100644"
+  ],
+  "tests/test_telemetry_snapshot.py": [
+   "6b0765b48d9874d022248c23eeb669ffdf29605ce578e47888fcc4eca7b2b7b3",
+   "100644"
+  ],
+  "tests/test_thermal_integration.py": [
+   "9bc5cb73af570e7581761b4f44c45f3448f09fe97c004e749192cbd4caf513d3",
+   "100644"
+  ],
+  "tests/test_touch_pitch_palm.py": [
+   "4e0d60fe713976eec839a243ce3be6d0d4c120d64b89c14ed8e2c0ba240b224f",
+   "100644"
+  ],
+  "tests/test_touch_recovery.py": [
+   "d1fc83574c7db540533579c4edf23cb6ba19f30df9de89ffd58f38f2832cde24",
+   "100644"
+  ],
+  "tests/test_touch_wifi_menu.py": [
+   "3337f91c3b1bd41f6559a97be21af1549f3dfd17589773244d03a76d46f95bdb",
+   "100644"
+  ],
+  "tests/test_usb_hub_resume.py": [
+   "815a734d19552879e9cce3ee2ba162272e3c1b0aef31a36ebc8bc046c81cb2d1",
+   "100644"
+  ],
+  "tests/test_vt_playback.py": [
+   "569e580833474469dd9e360a262e353919313a8e951bfc2138ed66475d051d57",
+   "100644"
+  ],
+  "tests/test_wifi_bridge_idle.py": [
+   "5f5756a70465b5eafd3567c6cfd08027d562c207b86c9e70aee3626f71e8beab",
+   "100644"
+  ],
+  "tests/test_wifi_service.py": [
+   "578931e8adc67766bc7cd6148dd3ac9aa44b5b886578dc3bdd1fb9bdf83e21aa",
+   "100644"
+  ],
+  "tests/test_xnu_assertions_mode.py": [
+   "f805fbb6a448edfdc472b45011995d1fc8b8ee5dbab5d27a457c11b392c4e107",
+   "100644"
+  ],
+  "tests/test_xnu_build_locale.py": [
+   "51c3fc48971b9032e67356b426cab9f57fc3e31a7a603910606eefe8593f821f",
+   "100644"
+  ],
+  "tests/test_xnu_toolchain.py": [
+   "1797439c8199fbd2dec3ae932aa39091ba76641bf38592e35cf9c9c512b587a4",
+   "100644"
+  ],
+  "tests/thermal_pair_host.cpp": [
+   "2c9a577ac42475d1293431d172e80c30e996257b100c9b2d477ffcdb1c5e95c8",
+   "100644"
+  ],
+  "tests/thermal_pair_host.py": [
+   "7d0027dce0561ad937b5881949765e87420746560a5250cae8cc2c4218f5986c",
+   "100644"
+  ],
+  "tests/thid_host.cpp": [
+   "072b232ca9702508e06446a1ef6002f1d95c41aae2e4016fe09106ace075f1a0",
+   "100644"
+  ],
+  "tests/thid_host.py": [
+   "d7d9f86bc1c8c8b7fc0c27b92e466c145e048a2dbf694b84c81cb9141aac50ea",
+   "100644"
+  ],
+  "tests/tloop.cpp": [
+   "3b3440661e00239f305ea99111b29ede82049f992f4f2467bd4c9076c2ccfd17",
+   "100644"
+  ],
+  "tests/tloop.py": [
+   "55285721019d6ccc6f6a7f1d2ce52200b8590bb9389f03f7c88a4ff455cae4bb",
+   "100644"
+  ],
+  "tests/tnative_spi.cpp": [
+   "444e6b34172cf690fbaae2ed788b819bcf32ff551f909485c727d12dd80c6f25",
+   "100644"
+  ],
+  "tests/tnative_spi.py": [
+   "2b81418eb4d6685b4d62f4609cd5439f420b33866dd637b8aa820ac4a383c53d",
+   "100644"
+  ],
+  "tests/touch_deadline_host.cpp": [
+   "72cc2548ed1bba023ab0d2b0943a3fe2d345214dd014a60a3c61993c55715364",
+   "100644"
+  ],
+  "tests/touch_idle_deadline_host.cpp": [
+   "05a1c205ffef80dc63834750d0fd24b0b2f0e7d77a8d4fd06cf9317ca89d4ef4",
+   "100644"
+  ],
+  "tests/touch_spi_host.cpp": [
+   "2eb9a5cba354dbbe1ce3c520e6d477bb7514dbc7b0f91ad2bf55087cef8d2b30",
+   "100644"
+  ],
+  "tests/tpad_motion_host.cpp": [
+   "9b86de3e92d269f1555aee298aad9ed107c06e750085e17985d471c68aefd5bf",
+   "100644"
+  ],
+  "tests/tpair_host.cpp": [
+   "6c8e0ca1206e1bb5cd353bbcf959edd2edad24b2f422344204a83c273a978713",
+   "100644"
+  ],
+  "tests/tpalm_host.c": [
+   "a1c85a96f4515eab730c5003db39e3ac8f5a6ddd62765ceab2b47b287ac0cbc3",
+   "100644"
+  ],
+  "tests/tprec_filter_host.cpp": [
+   "8bba73919f2f82d34c2e0fadbf046bc422a46441110e1d42d41ba3e0b885b91b",
+   "100644"
+  ],
+  "tests/tspi_fifo_host.cpp": [
+   "e3437bd274432cc2c1030f1135933a29bd673b63a2c6f96db96a28672327405e",
+   "100644"
+  ],
+  "tests/ubwc4_dpu8_rot_host.cpp": [
+   "a4359cb2699e47ba74e3fc9bf3318e4bba5363e17682279e448d5f650bd13306",
+   "100644"
+  ],
+  "tests/ubwc4_pack_a690_host.cpp": [
+   "a02b715e5e606739f945b1c97571b2bf648056a08e25219b90e27e2aecd33310",
+   "100644"
+  ],
+  "tests/ubwc4_windows_geometry.cpp": [
+   "9127fa9afe2f6b56b00033824953cd2740c54eb78be9d4415d20aeed058ea405",
+   "100644"
+  ],
+  "tests/ubwc4_windows_mesa.py": [
+   "6908a00b7519ee844a25251d9f368237d9fc52ea32a436fbc3e50bdd03b87baa",
+   "100644"
+  ],
+  "tests/ubwc_reblank_host.inc": [
+   "1faeb5bbb19498b4b86d004a991e6e818b0816c0f87d8f5e7a9ab35c9cacef34",
+   "100644"
+  ],
+  "tests/ubwc_reblank_host.py": [
+   "b1ad998b71c40e00b47ba9394476bcab7d4cdf042a2a6f81877b2b215ecaf0e3",
+   "100644"
+  ],
+  "tests/ubwc_resume_cycle.cpp": [
+   "55e27b473d4a8e94bd1c77734efaa5bf5c77ff724b5ec3ee6f2c96f3986b25b5",
+   "100644"
+  ],
+  "tests/ubwc_resume_cycle.py": [
+   "d29ce73ea511d9e55bf2894644b1c82624013cc8c5e5d430be90b11d0c16443d",
+   "100644"
+  ],
+  "tests/ubwc_visible.cpp": [
+   "5b88956260f6e43ac07f9962c7dd7945a4521db8aa6a28598b4639faaa0a6684",
+   "100644"
+  ],
+  "tests/ubwc_visible.py": [
+   "226dd0e4d577b9f5ced7244adb4984eefe75fd8562b42104c03e0d1ab701654c",
+   "100644"
+  ],
+  "tests/usb_c_recovery.py": [
+   "202a87c648787e0e566ff0d2e4b8591b48ccf32cab0f17f27f1d8698603742e0",
+   "100644"
+  ],
+  "tests/usb_store_fairness.inc": [
+   "14ab01abcb2d67d3e24c63d3ea29cdcd28e9bb77036774f17ac1c3236ed28915",
+   "100644"
+  ],
+  "tests/usb_store_pressure.py": [
+   "ae8ee449b9004c2a19037a4b678543ac875e74b28f640db06d572e9ca35734a8",
+   "100644"
+  ],
+  "tests/usb_store_pressure_host.cpp": [
+   "dd0834e3411ab79bcb811e33b35dc2143d8580562a8919f1cbd746acc9c46a12",
+   "100644"
+  ],
+  "tests/usb_tune_host.cpp": [
+   "e61b076b926340b628825a934837c4957fb963219940c181ebfd8fa58ac4e04d",
+   "100644"
+  ],
+  "tests/verify_iris_samples.py": [
+   "4822f34d6cd4f5223595f1d421d0d08a70651e2828f1aadf1a655b42599c806f",
+   "100644"
+  ],
+  "tests/verify_vt_output.py": [
+   "b8441228528edb321151d9af22a0666e8814bee3591c41e4b0d7203d5633d9ce",
+   "100644"
+  ],
+  "tests/video_decode_host.cpp": [
+   "7778a9776f799d3efd3be255360505c4cdad027487f0977ae9f1c048c317b5f8",
+   "100644"
+  ],
+  "tests/video_domain_host.cpp": [
+   "a8ea843d9bcd8733149f2605300cfe778a10cb5876fde48ed51b08eba223796e",
+   "100644"
+  ],
+  "tests/video_encode_host.c": [
+   "bbdf3afeb7dc9546e2ed6ba9e1d218d2418c5a042c65a57e006778ab13954d2b",
+   "100644"
+  ],
+  "tests/video_hfi_host.cpp": [
+   "65fcd3fa355d32a56033ac107e2faeb7e2ae63493bebe719087ace228b416e2c",
+   "100644"
+  ],
+  "tests/video_packets_host.cpp": [
+   "e716661924ec2413f07abe6d0465e4541344ca8dc6f4e771200ebc4dcefe7363",
+   "100644"
+  ],
+  "tests/video_power_host.cpp": [
+   "38f89b3fcbf56ac812f0dcfde2b543605ae33facec05cdf31a68620aad9d8cf6",
+   "100644"
+  ],
+  "tests/video_queues_host.c": [
+   "7753c6d42eb7d565c9ba44d4a069f48f9385d414fc08c98736a8a55e261bb3fc",
+   "100644"
+  ],
+  "tests/video_streams_host.c": [
+   "dde43ded455a2f30de2d523df9ef1a843351dd2a492ef56a22a03ab54869c4d2",
+   "100644"
+  ],
+  "tests/video_survey_host.cpp": [
+   "e9998dd106c4c6674b40136b6e9409c1ce37719c71234821e6bceccd31319a44",
+   "100644"
+  ],
+  "tests/video_tune_session.py": [
+   "3dd48cf0b5f6e6e33e9f00ed64d616809fff391f95929e4e34f4ad55ffc06b27",
+   "100644"
+  ],
+  "tests/video_tune_session_host.cpp": [
+   "69c414ef12f818a1f0b3aab2d8dbc5d3992867d5121265f0305a599be19415c5",
+   "100644"
+  ],
+  "tests/video_v1_host.cpp": [
+   "3c70afb9e47dc7e28deb0610db85e033981f86365e8b2c44417d1034bef8cff4",
+   "100644"
+  ],
+  "tests/wifi_backup_host.py": [
+   "b8b1d9dada79a6eed9933a85a2c61b60647ec74b74ecbdd49358915ed9df84cc",
+   "100644"
+  ],
+  "tests/wifi_bridge_idle.cpp.in": [
+   "3ceaebb1f36869dab85a9b3dca1daeb5f89fc159634a93a9213dde4ecfc058c9",
+   "100644"
+  ],
+  "tests/wifi_link_host.py": [
+   "fae96ffa02e11284546768c47075b82e2dc15f38d4695f757b0aa33386aa15f7",
+   "100644"
+  ],
+  "tests/wifi_link_replay.cpp.in": [
+   "2c8ba2b333cb5cc7d15512b4c2786d75d2482673e4c1c59d6198bf6829c2b460",
+   "100644"
+  ],
+  "tests/wifi_menu_dispatch.cpp": [
+   "8cc9d945ed15bcfb7e806d06715e6d373e143cceec56254885eb5b48d262efea",
+   "100644"
+  ],
+  "tests/wifi_mhi_transport_host.cpp": [
+   "b41bb8d60c7807b744341b5f0498629b2f1313b7731b72b684c7582ae8480950",
+   "100644"
+  ],
+  "tests/wifi_msi_dispatch.cpp.in": [
+   "7ff5d56b6462118a7775a19b563acd98587408256519d36edef2d84c0258012a",
+   "100644"
+  ],
+  "tests/wifi_msi_dispatch.py": [
+   "699b6b42ed08fdb8b9ed225812e3cba2a86eb622ff7e5f3fa4c23780f4c92997",
+   "100644"
+  ],
+  "tests/wifi_msi_joint.cpp.in": [
+   "bdbf1e7d873042618f6477bfbaa6a2ea13835f7cf24e1dbde1472991f4ecc1e2",
+   "100644"
+  ],
+  "tests/wifi_msi_joint.py": [
+   "006f772f74f6a586b57e4fe2178740331bf7e88f3a7fdb1c3a9fa057db19a97e",
+   "100644"
+  ],
+  "tests/wifi_resume_host.py": [
+   "7d215d4d586f84a067930d3b5d35a8a916b4bc3f1992e15baa0b7ea1010e81d1",
+   "100644"
+  ],
+  "tests/wifi_scan/cold_scan.c.in": [
+   "8c651629d1377cb4efdb74bb24240768b6e226380f627c4199b26fe4fb67b0a9",
+   "100644"
+  ],
+  "tests/wifi_scan/cold_scan.cpp.in": [
+   "1d555ffab786e46a7e344e8df6af73fb2aed9771871736d5bf4728e6566987da",
+   "100644"
+  ],
+  "tests/wifi_scan/cold_scan.py": [
+   "8a60b320da679bf99028bfc8c747357216ca49024916bc8c400b0b74d094e2a0",
+   "100644"
+  ],
+  "tests/wifi_scan/driver.c.in": [
+   "1bd05c87b73ee7ad2f56bfdbd9cea24223199627b7c1c08d9dce4e183b797677",
+   "100644"
+  ],
+  "tests/wifi_scan/host.cpp.in": [
+   "619a4998d7f098aa963cc39bf8ecb151ccb13f97e38416b19da3cb7a80e61caa",
+   "100644"
+  ],
+  "tests/wifi_scan/lifecycle.cpp.in": [
+   "5b933ea2180a836759a90c084f873008a2b64472811d49a8c67deca9f89ac2d7",
+   "100644"
+  ],
+  "tests/wifi_scan/reconnect.c.in": [
+   "db2330d5ec41e0a213b17e1ce337792d8d816d9657bde80e4a7dadaeb775824c",
+   "100644"
+  ],
+  "tests/wifi_scan/recovery.cpp.in": [
+   "d4c11986d7c708da08c51d5e75d84bb0ee1dc4e8a3687d5ea9c66d9ec20b44ec",
+   "100644"
+  ],
+  "tests/wifi_scan/run.py": [
+   "6f1b3c9c022f8a9fffc7509b72e32e4099aa300ab86792701a48496d703af04b",
+   "100644"
+  ],
+  "tests/wifi_scan/wake.cpp.in": [
+   "736d8bb04b790da0c16806f50258aaed42bb6089693892988cfdea1a44eac991",
+   "100644"
+  ],
+  "tests/wifi_scan/worker_scan.c.in": [
+   "5b4763940568c6464df16a3ac2317ca9657b7bce5ad181a639f04982cb5fb60b",
+   "100644"
+  ],
+  "tests/wifi_scan/worker_scan.cpp.in": [
+   "74c56077537dcda9bd6cbed3455a85d71fc34be4701b30ddcf588f03bd26be2f",
+   "100644"
+  ],
+  "tests/wifi_worker_idle_host.cpp": [
+   "e1d7bb5341a96dc9da10c573c8b9cb6b946bed1107db7f892ae103c6d460bc54",
+   "100644"
+  ],
+  "tests/wifi_worker_wake_host.cpp.in": [
+   "e99610b8efcfdc304f317885ac3c03fc37905699690c8f64898f3cea35788ec5",
+   "100644"
+  ],
+  "tests/wifi_worker_wake_host.py": [
+   "91cf7decda2ac981ab5c27d32addf2b613de00ec7c6f36fb1e131873e3e9388f",
+   "100644"
+  ],
+  "tools/README.md": [
+   "2958c1e32f8e5e4cf99ad45a9f345845fcb48a026ad1d8c97311b89166c747d8",
+   "100644"
+  ],
+  "tools/SHARED_APFS.md": [
+   "f45b2e3ea698982fe501c8a590eb544d2e27cdc98177c6ed917ae8fc09e67189",
+   "100644"
+  ],
+  "tools/_lib/adsp.py": [
+   "b4dabe01c33b41732bdd4c330e3a65bf16a31bb89c658ae59b08d15aaa1f0e0e",
+   "100644"
+  ],
+  "tools/_lib/board_drivers.py": [
+   "796cfdf3a2e7a4ea93068730815df87de66293ce684ff421dcd68183147f6779",
+   "100644"
+  ],
+  "tools/_lib/bootstrap_mesa.py": [
+   "b5f7262a63593ea6d4c5c40ee2aa9681d91a4ce8bcc3be12025e15a0b64752e0",
+   "100644"
+  ],
+  "tools/_lib/build_nm_a690_plugin.py": [
+   "9f143e286bd5ed7368f14947c6f12e47ac8ce0aac58a14dfff4a73d7de28e9d3",
+   "100644"
+  ],
+  "tools/_lib/build_pm4_a690.py": [
+   "449193c91b146a8293498d0fa7e57548013f4c6d0d9c8670ab53b892de96baf2",
+   "100644"
+  ],
+  "tools/_lib/cover_abi.py": [
+   "2c0c6f00b3526b6e7b4543f9bccd974d37b2439b714edcbdc3e8643032c481ff",
+   "100644"
+  ],
+  "tools/_lib/d30.py": [
+   "bdfbf020673b928f48eb74fb7997e7750c95c3eb8385120b22e811020b24896a",
+   "100644"
+  ],
+  "tools/_lib/desktop_addon.py": [
+   "be4a3fe4e77bd58057ac38f3f360fa12f1f4f6182014ee1f2a187a289a48919e",
+   "100644"
+  ],
+  "tools/_lib/desktop_gpu.py": [
+   "cd5362251f3da2ed89e57bc638e9d4594c79b5ccce8818e11d6be9b5d27f838e",
+   "100644"
+  ],
+  "tools/_lib/device.py": [
+   "3b9937035baaa2451a5898988b0b5396b8d345ab584d1089da7a7c31c4edba50",
+   "100644"
+  ],
+  "tools/_lib/device_abi.py": [
+   "972fa462b3ef7d4b476aa7242eb2e77efbe37d286673007bc7489730046a4624",
+   "100644"
+  ],
+  "tools/_lib/device_identity.py": [
+   "1d18f37662913bd22f284803b9794c08715c7e478b4e662b9938f15d97b6da5f",
+   "100644"
+  ],
+  "tools/_lib/device_install.py": [
+   "101204c73b1dade98e07f98ba89a02998c08a19c8ee18f36b5382c4d8be97228",
+   "100644"
+  ],
+  "tools/_lib/device_package.py": [
+   "c27d11216e023987d7270f029cc802b6eb5f2a91c9aa041dd99b550f02c1be65",
+   "100644"
+  ],
+  "tools/_lib/efi_pair.py": [
+   "c167bcf35b3f0ea81e6017b3afd8a2b51885b56075eb5816a195ffbcf34bbca6",
+   "100644"
+  ],
+  "tools/_lib/gaokun_aks.py": [
+   "8328e5d6a8aa3f5e12e46e012f4ad313236c3e4e2859a1b527f8f346f2fd6bfb",
+   "100644"
+  ],
+  "tools/_lib/iris.py": [
+   "63105d96e0f6a168701d3e89b879a5af8cc0a65d8fc5d5794a30ee4d8073bfeb",
+   "100644"
+  ],
+  "tools/_lib/iris_decode.py": [
+   "5af646b623e552520af99d51c8e2494ad3411d964261da7a10317c6463b7d95f",
+   "100644"
+  ],
+  "tools/_lib/iris_encode.py": [
+   "117381f6f5fc55223af788c4f625623bf21259fbd5750631360c9379c6657494",
+   "100644"
+  ],
+  "tools/_lib/iris_vt.py": [
+   "425794007cdc844a3b656abb283e57adafb2fca026ffbfb078c8d11a0f6fe3ea",
+   "100644"
+  ],
+  "tools/_lib/journal.py": [
+   "8d78a43eebe5b3e35f533195a33417df505d6a388613c53a70375032af86d129",
+   "100644"
+  ],
+  "tools/_lib/kernel_board.py": [
+   "0aa5d39d9947f245a976f337c797632d30cb90972e3e15f4f3ac097cd516be60",
+   "100644"
+  ],
+  "tools/_lib/mic_hal.py": [
+   "bb00dfc67a68f2cd9b0c1b489eea1c7bfeb3405b7bc03acbed30ed919a301ef8",
+   "100644"
+  ],
+  "tools/_lib/native.py": [
+   "04bc8aa2e0731bd3f1fe9c8e1287ed3042a463a11929ab963561367645d7580d",
+   "100644"
+  ],
+  "tools/_lib/native_releases.py": [
+   "9ab9a705f1e92e9685dddb1f3e8b71dedd00df646e5b94e4aaed521bc751be0e",
+   "100644"
+  ],
+  "tools/_lib/native_touch.py": [
+   "451f612611ef0f3a559f9f9964e70547309b2c92df41cfc9d538f7e67137e1ff",
+   "100644"
+  ],
+  "tools/_lib/native_volumes.py": [
+   "2b19be91af63550498a90b749c16080c1748e9e62c561489cfaf807643cb0452",
+   "100644"
+  ],
+  "tools/_lib/nm_air_a690.py": [
+   "29737a13599beb7166e8714c530b19813bac497120e59f12ad45935877a0b646",
+   "100644"
+  ],
+  "tools/_lib/nm_kernel.py": [
+   "644bce8986e8a7ebe926cb803c6067284a8fb0c3cfa6fca70301f7ee4b26fade",
+   "100644"
+  ],
+  "tools/_lib/osk.py": [
+   "c22676bf6adc034de0b559f0f3b929f4ceccfa0912408270f9f21de7c85571fe",
+   "100644"
+  ],
+  "tools/_lib/paths.py": [
+   "b06872c2c5ce7361e9db6bf934936728df260ab55890fbba0f629385ba3f8331",
+   "100644"
+  ],
+  "tools/_lib/platform_a690.py": [
+   "dc6f974915987510a4b57a17e927a5eda82ae00d3946e53e92765da0843cf738",
+   "100644"
+  ],
+  "tools/_lib/probe.py": [
+   "ca1e65e2a4be3672ccf329f7638d8bed97893a9bfebd893c12fa852ba935b9f8",
+   "100644"
+  ],
+  "tools/_lib/rebuild.py": [
+   "21c647c24aee0216c3e2556e159bf798eb302d64af831d95b28016eb4deaef6e",
+   "100644"
+  ],
+  "tools/_lib/release_apfs.py": [
+   "593fdb30394a0b3e84d70f88a1efceb3de1fa1d4bddc98661ffcaf8ced9bf9de",
+   "100644"
+  ],
+  "tools/_lib/rotate565_tiled.py": [
+   "530eff2db9685a3e84eccea17a26238f4d290d8df620fff5283ab9c5ee34e5a0",
+   "100644"
+  ],
+  "tools/_lib/rotate_gpu.py": [
+   "d1edc95a97a6427108a6c91d3d83a716ac91256e6bd63812bf685b5e5c6bc789",
+   "100644"
+  ],
+  "tools/_lib/shared_apfs.py": [
+   "46f48bb0e093a823f0f1c2cd1dab7249b6a3572126d9eabeb8f42f49b8a98e1c",
+   "100644"
+  ],
+  "tools/_lib/stack.py": [
+   "6c49179cf0cfcc7b6a62920bc22075dfb6a6a4a8a82e89b0f13ec8d8ed490344",
+   "100644"
+  ],
+  "tools/_lib/wifi/ath11k.py": [
+   "76443e5e723de8e296b80899351d7a83146d9c3fdbe237143dcecb907614b7d7",
+   "100644"
+  ],
+  "tools/_lib/wifi/backup.py": [
+   "d01d1d5b703419685c2049b236b03716db5af885cf65592672e5d7c1f53bf839",
+   "100644"
+  ],
+  "tools/_lib/wifi/port.py": [
+   "5878d612582bf8a9ce03a295b02c2f62bc7023df0855ab0c1ed61e43b7f7abee",
+   "100644"
+  ],
+  "tools/_lib/wifi/services.py": [
+   "7e835d9d85320990db6fbad47fd404a5a1bf135be73c80390379c3a06caa7fd4",
+   "100644"
+  ],
+  "tools/_lib/wifi/upstream.py": [
+   "0212a6d4e52658236fe589382c8c17133d871e039a86bff3a37356d1b9353d00",
+   "100644"
+  ],
+  "tools/bt/README.md": [
+   "218f62afc375b1ed065ab3ccfd211fdc24278721b6845f88e12910a3002bc806",
+   "100644"
+  ],
+  "tools/bt/hbt.c": [
+   "5140b62ee65c847b5fbddc5283a5b86a82a2d8979d16302797ce93fd2034c56d",
+   "100644"
+  ],
+  "tools/build_adsp_efi.py": [
+   "8758fcac94aff3dfeecaa3c5f9c8fa92e3fdd280ba7319539a8c5253957dc896",
+   "100644"
+  ],
+  "tools/build_audio_hal.py": [
+   "ff2271876ac09d8d1ff24cb8fbbfa652be88c865bd9ade5f872c93b5c8d156b4",
+   "100644"
+  ],
+  "tools/build_efi.py": [
+   "15f51e60d294396659cd929bc4edad5c11f5d1ba5f49e9037bd6afccbd0e5976",
+   "100644"
+  ],
+  "tools/build_kernel.py": [
+   "51736749e0b733cb21cdf6a8cbc573a3bba601687c8acbe0890f64b5111184d7",
+   "100644"
+  ],
+  "tools/build_plugin.py": [
+   "57420cbf36530abc70fa80cb6b8d1b3331811c9b2382a8032d06318bdd43ba1c",
+   "100644"
+  ],
+  "tools/build_slpi_pack.py": [
+   "42d3c78401f9f2f06a4164ac5c2f01c6d512cf79afe68fcf54516b50b5576199",
+   "100644"
+  ],
+  "tools/camera/CameraJournal.swift": [
+   "3b3fe063e924b8ae3427f384a4bd9e44928718e56af5b624b3b5c3e234575330",
+   "100644"
+  ],
+  "tools/camera/CameraNative.cpp": [
+   "d57ab30e937e5caeb83c1ad5c77dba7049e8a1e775466c99e301727e64d6d821",
+   "100644"
+  ],
+  "tools/camera/CameraNative.h": [
+   "6c310cf99b873dd717c487f64dd7c8f69f39e28c1c3d0762dcac773bb9c8f420",
+   "100644"
+  ],
+  "tools/camera/CameraNative.swift": [
+   "36b18dc6294b8fd026406ef1afccbafb2c107a4e3e6343f26163f9f3890f2717",
+   "100644"
+  ],
+  "tools/camera/CameraProvider.swift": [
+   "19f69347dce6bcc89b0f528019d04edee0add2edcd0dbff9d61c08deeae7c6de",
+   "100644"
+  ],
+  "tools/camera/CameraSelection.h": [
+   "6a028ef2d44883424ee33d84972a5ec2a19b54904bd29e6d0814ed58ff35cb05",
+   "100644"
+  ],
+  "tools/camera/CameraSurface.h": [
+   "02158e88fd0325a626a2c6ea08782e126495da51724200411c4847b72d90539a",
+   "100644"
+  ],
+  "tools/camera/CameraSurface.swift": [
+   "dc2c762a7b105f04e369b4080792d97b6369d1d4c4be1a3f4c93d2177efe04c1",
+   "100644"
+  ],
+  "tools/camera/README.md": [
+   "647a880e29f961aa273f77010ea8c7f5dd281cb32178dc373ea37e1c14681605",
+   "100644"
+  ],
+  "tools/camera/board.py": [
+   "9f9e661eb6d52768d06223420dfc8c0a6edcdc4dfea48a912d08f06f9dd6f22b",
+   "100644"
+  ],
+  "tools/camera/board_adt.py": [
+   "1afd794fc3dadd3fb223ef9e5e2b3eecc988767f9dcdb4448c4119e2c392c546",
+   "100644"
+  ],
+  "tools/camera/build-mac.sh": [
+   "f3c552c5c49528fa23ed4e003f0ccd8dd11b05687bdfe81632735648ddd88893",
+   "100644"
+  ],
+  "tools/camera/sc8280xp.py": [
+   "7f86cb49bbb64d884309fd87deb2095bf30f9a1333269e22a926ca7987e09c4f",
+   "100644"
+  ],
+  "tools/camera/select.swift": [
+   "a88b4e50ad5d197b01e629dc7e0e590201bd371744f127a87c1dca9afe9e17a1",
+   "100644"
+  ],
+  "tools/check_gaokun_bt_job.py": [
+   "0eb9d5039fdf951deee94d4bdb06615493b9ed6d970af3a77624d3d6e46fbe19",
+   "100644"
+  ],
+  "tools/check_xnu_toolchain.py": [
+   "ac719f4c03d59dae725aad798bc2e5fda640958acd14313a4279e481cb8d05d4",
+   "100644"
+  ],
+  "tools/deploy.py": [
+   "6766b92a8f4696401f4b8e95323a3d4dcfe95733c5deb353dc813026daffbd7c",
+   "100644"
+  ],
+  "tools/esp_export.py": [
+   "81cea58813f9f120dcd5f1d4663ab1737424527eceeeab7c213a7fc2f09df6a7",
+   "100644"
+  ],
+  "tools/fetch.py": [
+   "68ab768fa4e98a7e5270d300ea9ded600afb67408f0604365277bed49b5a30f2",
+   "100644"
+  ],
+  "tools/fingerprint/Identify.ps1": [
+   "7384404eb1d01bfec38af38d6a7cfd7b4efaeb7fedeffd3817aca9dd1ace84dc",
+   "100644"
+  ],
+  "tools/fingerprint/README.md": [
+   "b900eac57d3b327f802920acf0f2eb37afe34f9f2667ea711daca8121e79ab1c",
+   "100644"
+  ],
+  "tools/fingerprint/biometry.swift": [
+   "844796bc9b74ae287a2169a3d9b316f091118da2e6be66901657b213eeb3bc6c",
+   "100644"
+  ],
+  "tools/fingerprint/board.py": [
+   "3b0fa02cf632afa004795e7fc038ad74204bcbc480c74f6f8fc39ed145f80e39",
+   "100644"
+  ],
+  "tools/fingerprint/test_Identify.ps1": [
+   "a4bfd337559a04231990f96f11a75a4de7a274dd766c55e553e65a1d73851a4c",
+   "100644"
+  ],
+  "tools/fingerprint/test_board.py": [
+   "829b8dbc60259241a2ee531849591bf2b8d72daddd10e4f71501b4bd8ecc04ec",
+   "100644"
+  ],
+  "tools/gaokun_bt_adt.py": [
+   "a91675acfc7f6be2e713725dc14a1844ed141352d85358ef46b16938f0422e99",
+   "100644"
+  ],
+  "tools/gk3pend_macos.c": [
+   "3552a7fb3d008a0c1177e1ef9c632befd339a3f62f7e8bad72ec3fa0c232dd98",
+   "100644"
+  ],
+  "tools/graphics/render.swift": [
+   "8349fc4177c891a1a9ee5a3f6d76c0bb3e3913da14889d4694cfb5af84adab13",
+   "100644"
+  ],
+  "tools/iris_vt_start.sh": [
+   "fd0aaef1598142757cb84a3df4693c6f7c412ca65f76ce674b57c3e01e66e20b",
+   "100644"
+  ],
+  "tools/make_shared_apfs.py": [
+   "48ebd9261ebc9a88097ffb25d297408256e341a2361527a3f633440c3333546d",
+   "100755"
+  ],
+  "tools/npu/CheckedDot.h": [
+   "7b41593e59c9fdfd979d2276166cad14a16c657aa3416bce0e1a4e4e3cc87150",
+   "100644"
+  ],
+  "tools/npu/DnkDot4.cpp": [
+   "e6d32fd3158eed62a0b7bc89f1aef95bdbe80e0d5b53d3fab7a992028dab3baf",
+   "100644"
+  ],
+  "tools/npu/DnkDot4.h": [
+   "f9d40e77d5c698263305355812b8210a65eea94a0b715bbebea6c79d6baed05e",
+   "100644"
+  ],
+  "tools/npu/DotSession.h": [
+   "9bb3561f73d6eb662e4fddf520bd36cdc480e93bbb70defacfd6def359c087a6",
+   "100644"
+  ],
+  "tools/npu/GlinkSmqPort.h": [
+   "18e92d16e3d1832f40fb27e20807875b74d744e19405e31389c75c531a6795db",
+   "100644"
+  ],
+  "tools/npu/README.md": [
+   "4f78854874e29b07dbff20e4e92d5f99e9ed29af00a0974ffb04b40252d89960",
+   "100644"
+  ],
+  "tools/npu/SmqChannel.h": [
+   "6a448c73bc8507e137873955500746b01350f3ec6ea90c185802abab17963481",
+   "100644"
+  ],
+  "tools/npu/adt.py": [
+   "565f09a081c329e85be648cb51abdc32ff35098f316adecf8114324ce86f159b",
+   "100644"
+  ],
+  "tools/npu/board.py": [
+   "5efcd6a6f52e362065eab8e7340297f854311abeb771737af642c5e7ddf24bb3",
+   "100644"
+  ],
+  "tools/nvme_esp_tool.py": [
+   "d97a207b3ff29bffebb54e7c4e29080cc53dead7c0c2a3d2b2240b407c1b2124",
+   "100755"
+  ],
+  "tools/pen/PressureProbe.h": [
+   "94dad2174eb90a2a2988b8d075bbbe3d67e35b92c74d303fc57967c2dba890d4",
+   "100644"
+  ],
+  "tools/pen/pressure.cpp": [
+   "73dd9d3d9b5bd5edf5a3f148374127d011c23645903099e8c75473fc0a050f30",
+   "100644"
+  ]
+ },
+ "upstream": "4506fc60566ea4f45e9d900e43917d76a43ce161"
+}

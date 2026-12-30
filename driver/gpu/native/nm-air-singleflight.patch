@@ -1,0 +1,62 @@
+--- a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
++++ b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
+@@ -22541,6 +22541,13 @@
+                 haveKey = true;
+             }
+         }
++        // Snapshot before probing. An earlier leader may publish and leave
++        // the in-flight table while this request is still checking caches.
++        // Buckets only gate an extra full-key lookup, never a cache hit.
++        static std::atomic<uint64_t> sAirStoreEpoch[256]{};
++        auto &storeEpoch = sAirStoreEpoch[cacheKey.bytes[0]];
++        const uint64_t beforeLookup = haveKey && cacheDir
++            ? storeEpoch.load(std::memory_order_relaxed) : 0u;
+         if (haveKey && cacheDir) {
+             if (nm_air_cache_load_ex(cacheDir, cacheChipId, &cacheKey,
+                                      cacheMetalNaming ? 1 : 0, &compiled) == NM_AIR_CACHE_HIT) {
+@@ -22636,18 +22643,30 @@
+                         compiled.error_detail_utf8 = strdup(inFlight->result.error_detail_utf8);
+                     }
+                 } else {
+-                    std::shared_ptr<NmAirCompiler> comp = [st _acquireAirCompiler];
+-                    if (comp) {
+-                        ast = nm_air_compile(comp.get(), &req, &compiled);
+-                        [st _releaseAirCompiler:std::move(comp)];
++                    // A prior leader increments before unlocking _airInFlightMu
++                    // on removal. Recheck outside that lock only after a store.
++                    // The counters above still describe the initial lookup.
++                    if (haveKey && cacheDir && storeEpoch.load(std::memory_order_relaxed) != beforeLookup &&
++                        nm_air_cache_load_ex(cacheDir, cacheChipId, &cacheKey,
++                                             cacheMetalNaming ? 1 : 0, &compiled) == NM_AIR_CACHE_HIT) {
++                        cacheHit = true;
++                        ast = NM_AIR_OK;
+                     } else {
+-                        ast = NM_AIR_ERR_BACKEND_UNAVAILABLE;
++                        std::shared_ptr<NmAirCompiler> comp = [st _acquireAirCompiler];
++                        if (comp) {
++                            ast = nm_air_compile(comp.get(), &req, &compiled);
++                            [st _releaseAirCompiler:std::move(comp)];
++                        } else {
++                            ast = NM_AIR_ERR_BACKEND_UNAVAILABLE;
++                        }
+                     }
+-                    if (ast == NM_AIR_OK && haveKey && cacheDir) {
++                    if (!cacheHit && ast == NM_AIR_OK && haveKey && cacheDir) {
+                         // Persist cold-compiled shaders into writable cacheDir using the exact
+                         // layout selected by the AIR resolver. Keep the seed read-only.
+                         const auto stored = nm_air_cache_store_ex(
+                             cacheDir, &cacheKey, cacheMetalNaming ? 1 : 0, &compiled);
++                        if (stored == NM_AIR_CACHE_STORED)
++                            storeEpoch.fetch_add(1u, std::memory_order_relaxed);
+                         if (stored < 0 && nm_v2_log_cache_enabled())
+                             fprintf(stderr, "[NM-V2 pid=%d] AIR cache store failed status=%d dir=%s\n",
+                                     (int)getpid(), (int)stored, cacheDir);
+@@ -22680,7 +22699,7 @@
+                         }
+                         inFlight->cv.notify_all();
+                     }
+-                    if (ast == NM_AIR_OK) {
++                    if (ast == NM_AIR_OK && !cacheHit) {
+                         [st _scheduleDebouncedMallocRelief];
+                     }
+                 }

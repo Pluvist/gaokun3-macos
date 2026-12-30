@@ -1,0 +1,23 @@
+--- a/hx-algo.c
++++ b/hx-algo.c
+@@ -536,6 +536,20 @@
+ 	algo->zone_count = 0;
+ 
+ 	for (r = 0; r < HX_ROWS; r++) {
++		/* Most gated rows are zero. None can seed a positive-threshold
++		 * flood. Use scalar loads without assuming u64 alignment. */
++		u64 any = 0;
++
++		_Static_assert(HX_COLS % 4 == 0, "partial HX row word");
++		for (c = 0; c < HX_COLS; c += 4) {
++			u64 cells;
++
++			__builtin_memcpy(&cells, &algo->frame[r][c], sizeof(cells));
++			any |= cells;
++		}
++		if (!any && algo->macro_threshold > 0)
++			continue;
++
+ 		for (c = 0; c < HX_COLS; c++) {
+ 			int idx = r * HX_COLS + c;
+ 			struct hx_macro_zone *zone;

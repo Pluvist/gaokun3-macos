@@ -1,0 +1,641 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Run generated worker, netdev and control functions with the pinned wire codec.
+// The lists, clocks, firmware wait, locks and queue delivery are host fixtures.
+#include <assert.h>
+#include <errno.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "nw_abi.h"
+#include "nw_mainline.h"
+#include "nw_cfg80211_control.h"
+#include "nw_events.h"
+#ifndef ERFKILL
+#define ERFKILL 132
+#endif
+typedef uint8_t u8;
+typedef uint32_t u32;
+typedef int32_t s32;
+typedef uint64_t u64;
+typedef int64_t s64;
+typedef int spinlock_t;
+#define ETH_ALEN 6
+#define WLAN_REASON_UNSPECIFIED 1
+#define U32_MAX UINT32_MAX
+#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
+#define min_t(T,a,b) ((T)(a) < (T)(b) ? (T)(a) : (T)(b))
+#define time_after(a,b) ((long)((b) - (a)) < 0)
+#define jiffies_to_msecs(x) ((unsigned)(x))
+#define CFG80211_SIGNAL_TYPE_MBM 1
+#define WLAN_EID_SSID 0
+#define IEEE80211_MAX_SSID_LEN 32
+#define IEEE80211_CHAN_DISABLED 1
+#define IEEE80211_CHAN_NO_20MHZ 2
+#define NL80211_BAND_6GHZ 3
+#define NUM_NL80211_BANDS 4
+#define rcu_dereference(x) (x)
+#define list_for_each_entry(e,h,list) for ((e) = *(h); (e); (e) = (e)->next)
+#define memzero_explicit(p,n) memset(p,0,n)
+#define ether_addr_equal(a,b) (!memcmp(a,b,6))
+#define eth_broadcast_addr(p) memset(p,255,6)
+#define put_unaligned_le32(v,p) do { u32 tmp_ = (v); memcpy(p,&tmp_,4); } while (0)
+#define lx_log(...) ((void)0)
+#define BUG_ON(condition) assert(!(condition))
+#define IFF_UP 1
+#define netif_running(dev) ((dev)->running)
+#define netif_carrier_off(dev) ((dev)->carrier = false)
+#define notify_device(dev,what) ((void)(dev))
+#define notifier_to_errno(x) ((x),0)
+#define lx_netdev_tx_kick(dev) ((void)(dev))
+#define cancel_work_sync(p) false
+#define dev_hold(p) ((void)(p))
+#define dev_put(p) ((void)(p))
+#define tx_purge(p) ((void)(p))
+#define kzalloc(n,g) calloc(1,n)
+#define alloc_skb(n,g) calloc(1,sizeof(struct sk_buff))
+#define kfree_skb free
+#define kfree free
+#define kmalloc(n,g) (fail_at && !--fail_at ? NULL : malloc(n))
+struct sk_buff { unsigned len; u8 data[NW_CONTROL_HEADER_SIZE]; };
+static u8 *skb_put(struct sk_buff *b, unsigned size) { assert(size == sizeof(b->data)); b->len = size; return b->data; }
+struct cfg80211_bss_ies { unsigned len; u8 data[7801]; };
+struct ieee80211_channel { unsigned center_freq, flags; };
+struct ieee80211_supported_band { unsigned n_bitrates, n_channels; struct ieee80211_channel *channels; };
+struct cfg80211_internal_bss {
+  struct cfg80211_internal_bss *next;
+  unsigned long ts; bool remove_on_expire;
+  struct { struct ieee80211_channel *channel; struct cfg80211_bss_ies *ies;
+           u8 bssid[6]; int signal, capability, beacon_interval; } pub;
+};
+struct wiphy { int signal_type; unsigned max_scan_ssids, max_scan_ie_len; struct ieee80211_supported_band *bands[4]; };
+struct wireless_dev {
+  struct wiphy *wiphy; bool connected;
+  struct { struct { struct cfg80211_internal_bss *current_bss; } client; } links[1];
+  struct { struct { u8 connected_addr[6]; } client; } u;
+};
+struct cfg80211_ssid { u8 ssid[32], ssid_len; };
+struct cfg80211_scan_request_int {
+  struct { struct cfg80211_ssid *ssids; unsigned n_ssids, n_channels, rates[4], ie_len;
+           u8 *ie, bssid[6]; struct wireless_dev *wdev; struct wiphy *wiphy;
+           unsigned long scan_start; int tsf_report_link_id; struct ieee80211_channel *channels[3]; } req;
+};
+struct cfg80211_registered_device {
+  struct wiphy wiphy; struct { int scan; } *ops;
+  struct cfg80211_scan_request_int *scan_req; struct sk_buff *scan_msg;
+  int bss_lock; struct cfg80211_internal_bss *bss_list;
+};
+struct netlink_ext_ack;
+struct net_device {
+  bool registered, running, carrier;
+  int flags, stopped_queues; struct wireless_dev *ieee80211_ptr;
+  struct { int (*ndo_open)(struct net_device *); void (*ndo_stop)(struct net_device *); } *netdev_ops;
+  struct { int active_queues; } *tx;
+};
+struct element { u8 id, datalen, data[]; };
+static const struct element *cfg80211_find_elem(int id,const u8 *p,unsigned len) {
+  return len >= 2 && p[0] == id && p[1] <= len - 2 ? (const void *)p : NULL;
+}
+static u32 get_unaligned_le32(const u8 *p) { u32 v; memcpy(&v,p,4); return v; }
+static struct cfg80211_registered_device rd;
+static struct wireless_dev wd = { .wiphy = &rd.wiphy };
+static struct net_device device = { .registered=true, .running=true, .carrier=true, .ieee80211_ptr=&wd };
+static struct ieee80211_channel channel[] = {{2412,0},{5180,0},{5955,0}};
+static struct cfg80211_registered_device *wiphy_to_rdev(struct wiphy *w) { assert(w == &rd.wiphy); return &rd; }
+static unsigned ieee80211_get_num_supported_channels(struct wiphy *w) { assert(w == &rd.wiphy); return 3; }
+static struct ieee80211_channel *ieee80211_get_channel(struct wiphy *w, unsigned mhz) {
+  assert(w == &rd.wiphy);
+  for (unsigned i=0;i<3;i++) if (channel[i].center_freq == mhz) return channel+i;
+  return NULL;
+}
+struct nw_wifi_stats nw_wifi_stats;
+static unsigned long jiffies;
+static u64 ticks=300000, slept;
+static u64 lx_now_ms(void) { jiffies=(unsigned long)ticks; return ticks; }
+static u64 lx_boottime_ns(void) { return (ticks+slept)*1000000ULL; }
+static int rtnl, rcu, shared, fail_at, busy, reenter, supersede;
+static unsigned expires, opens, closes, barriers, idles, wire_done, joins, disconnects, powers, scans;
+static u64 wire_generation;
+static void rtnl_lock(void) { assert(!rtnl++ && !shared); }
+static void rtnl_unlock(void) { assert(rtnl-- == 1); }
+static void rcu_read_lock(void) { assert(!rcu++); }
+static void rcu_read_unlock(void) { assert(rcu-- == 1 && !rd.bss_lock); }
+static void (*on_publish)(void), (*on_ack)(void), (*on_snapshot)(void);
+static void interleave(void (**hook)(void)) {
+  void (*callback)(void)=*hook; *hook=NULL;
+  if (callback) { assert(!shared && !rtnl && !rd.bss_lock); callback(); }
+}
+static void spin_lock_bh(int *l) { interleave(&on_snapshot); assert(rcu && !(*l)++); }
+static void spin_unlock_bh(int *l) { assert(rcu && (*l)-- == 1); }
+static void lx_shared_spin_lock(int *l) { assert(!shared++ && !(*l)++); }
+static void lx_shared_spin_unlock(int *l) { assert(shared-- == 1 && (*l)-- == 1); }
+static void rcu_barrier(void) { assert(!shared && !rcu && !rtnl); ++barriers; }
+static void lx_idle(unsigned ms) { assert(ms==1 && !rtnl && !shared); ++idles; }
+static void wiphy_lock(struct wiphy *w) { assert(w == &rd.wiphy && rtnl); }
+static void wiphy_unlock(struct wiphy *w) { assert(w == &rd.wiphy && rtnl); }
+static int request_locked(struct cfg80211_registered_device *r,const struct nw_control_view *v,struct nw_control_builder *b) {
+  (void)r; (void)v; (void)b; return NW_CONTROL_OK;
+}
+static struct cfg80211_internal_bss *expired;
+static void cfg80211_bss_expire(struct cfg80211_registered_device *r) {
+  assert(r == &rd && rcu && r->bss_lock && jiffies == ticks); ++expires;
+  if (expired) { assert(r->bss_list == expired); r->bss_list = expired->next; expired = NULL; }
+  struct cfg80211_internal_bss **link=&r->bss_list;
+  while (*link) {
+    if ((*link)->remove_on_expire) *link=(*link)->next;
+    else link=&(*link)->next;
+  }
+}
+static int cfg80211_scan(struct cfg80211_registered_device *r) { assert(r->scan_req); return 0; }
+void nl80211_send_scan_start(struct cfg80211_registered_device *, struct wireless_dev *);
+static int lx_pump(void);
+static int open_dev(struct net_device *d) {
+  assert(rtnl && !d->stopped_queues && !rd.scan_req && !rd.scan_msg); ++opens; return 0;
+}
+static void stop_dev(struct net_device *d) { assert(rtnl); d->stopped_queues=7; ++closes; }
+static int nw_wifi_control_publish(u64 id,const u8 *bytes,size_t len) {
+  struct nw_control_view v;
+  assert(id && !shared && !nw_control_decode(bytes,len,&v));
+  switch (v.header.operation) {
+    case NW_CONTROL_SCAN_DONE: ++wire_done; wire_generation=v.header.generation; break;
+    case NW_CONTROL_JOIN_REQUEST: ++joins; interleave(&on_publish); break;
+    case NW_CONTROL_DISCONNECT_REQUEST: ++disconnects; break;
+    case NW_CONTROL_POWER_REQUEST: ++powers; break;
+    case NW_CONTROL_SCAN_REQUEST: ++scans; interleave(&on_publish); break;
+  }
+  return 0;
+}
+void nw_mainline_poll(void) {}
+@NETDEV@
+@CONTROL@
+#define pick_bss ui_pick_bss
+@WORKER@
+#undef pick_bss
+static int lx_pump(void) {
+  assert(!rtnl && !shared && !rcu);
+  if (reenter) { reenter=0; nw_mainline_run(); }
+  if (supersede) { supersede=0; nw_wifi_disconnect(); }
+  if (busy) return 0;
+  if (rd.scan_req) {
+    rd.scan_msg=nl80211_build_scan_msg(&rd,&wd,true); assert(rd.scan_msg);
+    free(rd.scan_req); rd.scan_req=NULL; return 1;
+  }
+  if (rd.scan_msg) {
+    struct sk_buff *m=rd.scan_msg; rd.scan_msg=NULL;
+    nl80211_send_scan_msg(&rd,m); return 1;
+  }
+  return 0;
+}
+static void request_scan(bool scoped) {
+  u8 bytes[128], ssids[33]={1,'x'}; struct nw_control_builder b; struct nw_control_view v;
+  assert(!nw_control_begin(&b,bytes,sizeof(bytes),NW_CONTROL_REQUEST,NW_CONTROL_SCAN,1,owner,generation,0));
+  if (scoped) {
+    assert(!nw_control_put_u32(&b,NW_CONTROL_ATTR_SCAN_FREQUENCIES,5955));
+    assert(!nw_control_put(&b,NW_CONTROL_ATTR_SCAN_SSIDS,ssids,sizeof(ssids)));
+  }
+  assert(!nw_control_decode(bytes,b.length,&v)); ++ticks;
+  assert(!scan(&rd,&v) && scan(&rd,&v)==-EBUSY);
+  assert(rd.scan_req->req.scan_start==ticks);
+  if (scoped) {
+    assert(rd.scan_req->req.n_channels==1 && rd.scan_req->req.channels[0]==channel+2);
+    assert(rd.scan_req->req.n_ssids==1 && rd.scan_req->req.ssids[0].ssid[0]=='x');
+  } else {
+    assert(rd.scan_req->req.n_channels==2 && rd.scan_req->req.channels[1]==channel+1);
+    assert(!rd.scan_req->req.n_ssids && !rd.scan_req->req.ssids);
+  }
+}
+static unsigned bss_id(const u8 *p) { return 256u*p[4]+p[5]; }
+static unsigned get_id(unsigned index) {
+  u8 query[64], reply[8192]; struct nw_control_builder b; struct nw_control_view v;
+  assert(!nw_control_begin(&b,query,sizeof(query),NW_CONTROL_REQUEST,NW_CONTROL_GET_BSS,1,owner,generation,0));
+  assert(!nw_control_put_u32(&b,NW_CONTROL_ATTR_BSS_INDEX,index) && !nw_control_decode(query,b.length,&v));
+  assert(!nw_control_begin(&b,reply,sizeof(reply),NW_CONTROL_REPLY,NW_CONTROL_GET_BSS,1,owner,generation,0));
+  int rc=get_bss(&rd,&v,&b);
+  if (rc==NW_CONTROL_NOT_FOUND) return 0;
+  assert(!rc && !nw_control_decode(reply,b.length,&v));
+  size_t len; const u8 *id=nw_control_get(&v,NW_CONTROL_ATTR_BSSID,&len);
+  assert(id && len==6); return bss_id(id);
+}
+static void snapshots(void) {
+  static struct cfg80211_internal_bss entries[305];
+  static struct cfg80211_bss_ies ies={.len=3,.data={0,1,'x'}}, huge={.len=7801};
+  for (unsigned i=0;i<ARRAY_SIZE(entries);i++) {
+    struct cfg80211_internal_bss *e=entries+i;
+    e->pub.bssid[4]=i>>8; e->pub.bssid[5]=i; e->pub.channel=channel+1;
+    e->pub.ies=&ies; e->ts=ticks-1000+i; e->pub.signal=-4200;
+    if (i) entries[i-1].next=e;
+  }
+  rd.bss_list=expired=entries; entries[0].ts=ticks;
+  entries[1].ts=ticks-2; entries[2].ts=ticks-2; // refreshed, stable tie
+  entries[300].ts=1; entries[301].ts=ticks; entries[301].pub.ies=&huge;
+  entries[302].pub.channel=NULL; entries[303].pub.ies=NULL; entries[304].ts=2;
+  wd.connected=true; memcpy(wd.u.client.connected_addr,entries[300].pub.bssid,6);
+  assert(get_id(0)==300 && expires==1 && get_id(1)==1 && get_id(2)==2);
+  assert(get_id(3)==299 && get_id(255)==47 && !get_id(256) && !snapshot);
+  assert(rd.bss_list==entries+1);
+  for (unsigned i=1;i<304;i++) assert(entries[i].next==entries+i+1);
+  memset(wd.u.client.connected_addr,0,6); wd.links[0].client.current_bss=entries+300;
+  ies.len=7800;
+  unsigned cap=(512u*1024)/(sizeof(struct bss_snapshot)+ies.len+192);
+  assert(get_id(0)==300 && get_id(cap-1) && !get_id(cap));
+  fail_at=4; assert(snapshot_build(&rd)==-ENOMEM && !snapshot && !rd.bss_lock && !rcu);
+  ies.len=3; entries[301].pub.ies=NULL;
+  // One ESS, different BSSIDs and channels. The oldest AP is still joined.
+  entries[2].pub.signal=-1100; entries[2].pub.channel=channel;
+  entries[304].pub.signal=-100; entries[304].pub.channel=channel+2;
+  status.state=NW_STA_UP; memcpy(status.bssid,entries[300].pub.bssid,6);
+  scan_snapshot(&device);
+  assert(bss_count==128 && nw_wifi_stats.bss_seen==128 && bss_id(bsses[0].bssid)==300);
+  assert(bss_id(bsses[1].bssid)==1 && bss_id(bsses[2].bssid)==2 && bss_id(bsses[127].bssid)==175);
+  struct nw_bss_info info;
+  assert(!nw_wifi_bss_get(0,&info) && !info.age_ms && info.signal_dbm==-42);
+  assert(!nw_wifi_bss_get(1,&info) && info.age_ms==2);
+  for (unsigned i=0;i<bss_count;i++) {
+    unsigned expected=i==0 ? 300 : i<=2 ? i : 302-i;
+    assert(bss_id(bsses[i].bssid)==expected && bsses[i].ssid_len==1 && bsses[i].ssid[0]=='x');
+  }
+  assert(!nw_wifi_connect((const u8 *)"x",1,entries[300].pub.bssid,NULL,0));
+  assert(ui.frequency==5180 && ui.has_bssid && bss_id(ui.bssid)==300);
+  assert(!nw_wifi_connect((const u8 *)"x",1,NULL,NULL,0));
+  assert(ui.frequency==2412 && !ui.has_bssid);
+  owner=0; nw_wifi_disconnect(); nw_mainline_run(); owner=1;
+  status.state=NW_STA_UP; memcpy(status.bssid,entries[300].pub.bssid,6);
+  // A reader keeps its wire snapshot while the next expiration is staged.
+  assert(get_id(0)==300);
+  unsigned before=expires;
+  for (unsigned i=1;i<=299;i++) entries[i].remove_on_expire=(i%3==0 || i<=2 || i==299);
+  entries[7].ts=ticks;
+  assert(get_id(1)==1 && get_id(2)==2 && get_id(3)==299 && expires==before);
+  assert(get_id(0)==300 && get_id(1)==7 && expires==before+1);
+  unsigned index=2;
+  for (unsigned i=298;i>2;i--) if (i%3 && i!=7) assert(get_id(index++)==i);
+  assert(get_id(index++)==304 && get_id(index)==0 && !snapshot);
+  assert(expires==before+1 && rd.bss_list==entries+4);
+  scan_snapshot(&device);
+  assert(bss_count==128 && bss_id(bsses[1].bssid)==7);
+  for (unsigned i=2;i<bss_count;i++) {
+    unsigned id=bss_id(bsses[i].bssid);
+    assert(id>2 && id<299 && id%3 && id!=7);
+  }
+  printf("same-SSID pinned=5180 strongest=2412 after_expire=%u\n",index);
+  slept=HELD_MS+1; ++ticks; note_wake(); entries[7].ts=ticks;
+  scan_snapshot(&device);
+  assert(bss_count==2 && bss_id(bsses[0].bssid)==300 && bss_id(bsses[1].bssid)==7);
+  ticks+=HELD_MS; scan_snapshot(&device); assert(bss_count==2);
+  ++ticks; scan_snapshot(&device); assert(bss_count==1 && bss_id(bsses[0].bssid)==300);
+  clear_connection(NW_STA_IDLE); wd.connected=false; rd.bss_list=NULL;
+  printf("BSS control=256 byte_cap=%u UI=128 after_sleep=2 expiry_calls=%u\n",cap,expires);
+}
+static unsigned acks, losses, failures;
+static u64 last_ack;
+static void ack(void) { assert(!shared); ++acks; last_ack=nw_wifi_scan_completion_v1(); interleave(&on_ack); }
+static void lost(int reason) { (void)reason; assert(!shared); ++losses; }
+static int last_failure;
+static void failed(int result) {
+  assert(!shared && !rtnl && result!=NW_RES_OK); last_failure=result; ++failures;
+}
+static void teardown(void) {
+  u64 ticket, initial=generation;
+  assert(!nw_wifi_scan_request_v1(&ticket,NULL,0,NULL,0)); nw_mainline_run();
+  assert(scans==1 && scan_waiting==ticket);
+  request_scan(false); nw_wifi_disconnect(); busy=1; reenter=1; nw_mainline_run();
+  assert(!reenter && acks==1 && last_ack==ticket && !device.running && !device.carrier);
+  assert(!opens && closes==1 && generation==initial && !disconnects && idles==64 && !device.stopped_queues);
+  u8 bytes[64]; struct nw_control_builder b;
+  struct nw_control_view v={.header={.operation=NW_CONTROL_INFO}};
+  assert(!nw_control_begin(&b,bytes,sizeof(bytes),NW_CONTROL_REPLY,NW_CONTROL_INFO,1,owner,generation,0));
+  assert(native_request(NULL,owner,&v,&b)==NW_CONTROL_BUSY && !device.running);
+  busy=0; assert(lx_pump() && !rd.scan_req && rd.scan_msg); busy=1;
+  nw_mainline_run(); assert(!opens && generation==initial && !disconnects && idles==128);
+  busy=0; device.stopped_queues=9; nw_mainline_run(); nw_mainline_run();
+  assert(wire_done==1 && wire_generation==initial && generation==initial+1 && disconnects==1);
+  assert(acks==1 && !nw_wifi_stats.scans && !ui.operation && opens==1 && closes==1);
+  request_scan(true); busy=1; nw_wifi_power(0); nw_mainline_run();
+  assert(radio.pending && !radio_enabled && !powers && generation==initial+1);
+  busy=0; assert(lx_pump() && lx_pump()); // finishes between worker passes
+  nw_mainline_run(); assert(!radio.pending && powers==1 && generation==initial+2 && wire_generation==initial+1);
+  nw_wifi_power(1); nw_mainline_run(); assert(device.running && powers==2 && generation==initial+3);
+  assert(!nw_wifi_scan_request_v1(&ticket,NULL,0,NULL,0)); nw_mainline_run();
+  struct sk_buff *late=nl80211_build_scan_msg(&rd,&wd,false);
+  --generation; struct sk_buff *old=nl80211_build_scan_msg(&rd,&wd,true); ++generation;
+  nl80211_send_scan_msg(&rd,old); assert(scan_waiting==ticket && acks==1 && wire_done==2);
+  nl80211_send_scan_msg(&rd,late); assert(!scan_waiting && acks==2 && last_ack==ticket && nw_wifi_stats.scans==1);
+  assert(!nw_wifi_scan_request_v1(&ticket,NULL,0,NULL,0)); nw_mainline_run();
+  nl80211_send_scan_msg(&rd,nl80211_build_scan_msg(&rd,&wd,true));
+  assert(!scan_waiting && acks==3 && last_ack==ticket && nw_wifi_stats.scans==1);
+  printf("teardown retries=3 old_generation=%llu scans=%u callbacks=%u barriers=%u\n",
+         (unsigned long long)initial,nw_wifi_stats.scans,acks,barriers);
+}
+static void cleanup_events(void) {
+  struct nw_control_view v={0};
+  status.state=NW_STA_UP;
+  event(NW_CONTROL_DISCONNECTED,0,&v); event(NW_CONTROL_DISCONNECTED,0,&v);
+  assert(losses==1 && ui.operation==NW_CONTROL_DISCONNECT_REQUEST);
+  nw_mainline_run(); event(NW_CONTROL_DISCONNECTED,0,&v); nw_mainline_run();
+  assert(disconnects==2 && losses==1 && !ui.operation);
+  assert(!nw_wifi_connect((const u8 *)"x",1,NULL,NULL,0));
+  supersede=1; reenter=1; nw_mainline_run(); // cancellation during begin_attempt
+  assert(!joins && ui.operation==NW_CONTROL_DISCONNECT_REQUEST);
+  nw_mainline_run(); assert(disconnects==3);
+  for (int i=0;i<2;i++) {
+    assert(!nw_wifi_connect((const u8 *)"x",1,NULL,NULL,0)); nw_mainline_run();
+    event(i ? NW_CONTROL_REPORT_RESULT : NW_CONTROL_ASSOC_RESULT,NW_CONTROL_INVALID,&v);
+    assert(ui.operation==NW_CONTROL_DISCONNECT_REQUEST && !join_waiting);
+    nw_mainline_run(); nw_mainline_run();
+  }
+  assert(joins==2 && failures==2 && disconnects==5);
+  owner=0; nw_wifi_disconnect(); nw_mainline_run(); assert(!ui.operation);
+  owner=1; radio_enabled=false; nw_wifi_disconnect(); nw_mainline_run(); assert(!ui.operation);
+  assert(!rtnl && !rcu && !shared && !rd.bss_lock && !snapshot && disconnects==5);
+  printf("cleanup joins=%u failures=%u link_loss=%u disconnects=%u\n",joins,failures,losses,disconnects);
+}
+static u64 replacement;
+static void replace_request(void) {
+  nw_wifi_power(0); nw_wifi_power(1);
+  assert(!nw_wifi_scan_request_v1(&replacement,NULL,0,NULL,0));
+  assert(ui.scan_id==replacement && scan_waiting==replacement && radio.pending);
+}
+static void replace_during_publish(void) {
+  replace_request();
+  nw_mainline_run(); // a nested pass must not consume the cancel or publish twice
+}
+static void replace_during_ack(void) {
+  u64 outer=nw_wifi_scan_completion_v1();
+  assert(outer && outer!=replacement);
+  replace_request(); nw_mainline_run();
+  assert(nw_wifi_scan_completion_v1()==outer);
+}
+static void cancellation_windows(void) {
+  radio_enabled=true;
+  unsigned sent=scans, callbacks=acks, completed=nw_wifi_stats.scans;
+  u64 first;
+  assert(!nw_wifi_scan_request_v1(&first,NULL,0,NULL,0));
+  on_publish=replace_during_publish; nw_mainline_run();
+  assert(!on_publish && scans==sent+1 && acks==callbacks && scan_ack_pending==first);
+  u64 middle=replacement;
+  on_ack=replace_during_ack; nw_mainline_run();
+  assert(!on_ack && acks==callbacks+1 && last_ack==first && !nw_wifi_scan_completion_v1());
+  assert(scan_ack_pending==middle && middle!=replacement && scan_waiting==replacement && scans==sent+1);
+  nw_mainline_run();
+  assert(acks==callbacks+2 && last_ack==middle && scans==sent+2 && !ui.operation);
+  // Cancel at the gap between observer admission and taking bss_lock.
+  struct cfg80211_bss_ies last_ies={.len=3,.data={0,1,'x'}};
+  struct cfg80211_internal_bss last={.ts=(unsigned long)ticks};
+  last.pub.ies=&last_ies; last.pub.channel=channel+1;
+  last.pub.bssid[4]=1; last.pub.bssid[5]=44;
+  rd.bss_list=&last; scan_snapshot(&device); rd.bss_list=NULL;
+  unsigned held=bss_count;
+  assert(held==1 && bss_id(bsses[0].bssid)==300 && !rd.bss_list);
+  u64 previous=replacement;
+  on_snapshot=replace_request;
+  nl80211_send_scan_msg(&rd,nl80211_build_scan_msg(&rd,&wd,false));
+  assert(!on_snapshot && acks==callbacks+2 && scan_ack_pending==previous && scan_waiting==replacement);
+  assert(bss_count==held && bss_id(bsses[0].bssid)==300 && nw_wifi_stats.scans==completed);
+  nw_mainline_run();
+  assert(acks==callbacks+3 && last_ack==previous && scans==sent+3 && !ui.operation);
+  nl80211_send_scan_msg(&rd,nl80211_build_scan_msg(&rd,&wd,false));
+  nw_mainline_run();
+  assert(!scan_waiting && !scan_ack_pending && !bss_count && acks==callbacks+4 && last_ack==replacement);
+  assert(scans==sent+3 && nw_wifi_stats.scans==completed+1 && !shared && !rcu && !rd.bss_lock);
+  printf("cancel during publish/ack/snapshot sends=%u callbacks=%u cache_updates=%u\n",
+         scans-sent,acks-callbacks,nw_wifi_stats.scans-completed);
+}
+// With no held BSS the menu can request an air scan even during a join.
+// Timing out the join replaces the UI slot and invalidates the old generation.
+static void join_timeout(void) {
+  for (unsigned published=0; published<2; ++published) {
+    const unsigned callbacks=acks, sent=scans, failed_before=failures, closed=disconnects;
+    assert(!bss_count && !ui.operation && !scan_waiting);
+    assert(!nw_wifi_connect((const u8 *)"x",1,NULL,NULL,0)); nw_mainline_run();
+    ticks=join_deadline-1;
+    u64 old, fresh;
+    assert(!nw_wifi_scan_request_v1(&old,NULL,0,NULL,0));
+    if (published) nw_mainline_run();
+    assert(scan_waiting==old && join_waiting && scans==sent+published);
+    struct sk_buff *late=published ? nl80211_build_scan_msg(&rd,&wd,false) : NULL;
+    ++ticks; nw_mainline_run();
+    printf("join timeout published=%u outstanding=%u callbacks=%u\n",
+           published,!!scan_waiting,acks-callbacks);
+    fflush(stdout);
+    assert(failures==failed_before+1 && disconnects==closed+1 && !join_waiting);
+    assert(!scan_waiting && !scan_ack_pending && acks==callbacks+1 && last_ack==old);
+    assert(!nw_wifi_scan_request_v1(&fresh,NULL,0,NULL,0) && fresh!=old);
+    nw_mainline_run(); assert(scans==sent+published+1 && scan_waiting==fresh);
+    if (late) nl80211_send_scan_msg(&rd,late);
+    assert(acks==callbacks+1 && scan_waiting==fresh);
+    nl80211_send_scan_msg(&rd,nl80211_build_scan_msg(&rd,&wd,false));
+    nw_mainline_run();
+    assert(acks==callbacks+2 && last_ack==fresh && !scan_waiting && !ui.operation);
+  }
+}
+// A cancellation callback can replace the timeout cleanup before dispatch.
+static void change_target(void) {
+  assert(!shared && ui.operation==NW_CONTROL_DISCONNECT_REQUEST);
+  nw_wifi_disconnect();
+  assert(!nw_wifi_connect((const u8 *)"y",1,NULL,NULL,0));
+  struct nw_control_view old={0};
+  event(NW_CONTROL_DISCONNECTED,0,&old);
+  nw_mainline_run(); // Reentry cannot dispatch the new target twice.
+  assert(join_waiting && ui.operation==NW_CONTROL_JOIN_REQUEST && ui.ssid[0]=='y');
+}
+static void timeout_reentry(void) {
+  const unsigned sent=joins, closed=disconnects, callbacks=acks, rejected=failures;
+  assert(!nw_wifi_connect((const u8 *)"x",1,NULL,NULL,0)); nw_mainline_run();
+  ticks=join_deadline-1;
+  u64 ticket;
+  assert(!nw_wifi_scan_request_v1(&ticket,NULL,0,NULL,0));
+  on_ack=change_target; ++ticks; nw_mainline_run();
+  assert(!on_ack && acks==callbacks+1 && last_ack==ticket && failures==rejected+1);
+  assert(joins==sent+2 && disconnects==closed && !ui.operation && join_waiting);
+  assert(status.state==NW_STA_AUTH && status.ssid_len==1 && status.ssid[0]=='y');
+  nw_wifi_disconnect(); nw_mainline_run();
+  ticks+=600000; nw_mainline_run();
+  assert(!join_waiting && !scan_waiting && !scan_ack_pending && !ui.operation);
+  assert(joins==sent+2 && disconnects==closed+1 && failures==rejected+1 && acks==callbacks+1);
+}
+// ON is visible to the menu before the worker calls ndo_open. A join can
+// therefore be accepted while the interface is still down.
+static bool newer_request;
+static int fail_open(struct net_device *d) {
+  assert(rtnl && d==&device);
+  if (newer_request) {
+    nw_wifi_power(0); nw_wifi_power(1);
+    assert(!nw_wifi_connect((const u8 *)"y",1,NULL,NULL,0));
+  }
+  return -ENETDOWN;
+}
+static void enable_with_join(void) {
+  const unsigned sent=joins, before=failures;
+  nw_wifi_power(0); nw_mainline_run();
+  assert(!device.running && status.state==NW_STA_OFF);
+  device.netdev_ops->ndo_open=fail_open;
+  nw_wifi_power(1);
+  assert(!nw_wifi_connect((const u8 *)"x",1,NULL,NULL,0));
+  nw_mainline_run();
+  assert(!device.running && !radio.pending && !radio.enabled && status.state==NW_STA_OFF);
+  assert(!join_waiting && !ui.operation && joins==sent && failures==before+1);
+  assert(last_failure==NW_RES_FAILED && status.result==NW_RES_FAILED);
+  for (unsigned i=0;i<64;++i) nw_mainline_run();
+  ticks+=30001; nw_mainline_run();
+  assert(status.state==NW_STA_OFF && failures==before+1 && !ui.operation);
+  // An older failed open must not cancel the replacement accepted meanwhile.
+  newer_request=true;
+  nw_wifi_power(1);
+  assert(!nw_wifi_connect((const u8 *)"x",1,NULL,NULL,0));
+  nw_mainline_run();
+  assert(radio.pending && join_waiting && ui.ssid[0]=='y' && failures==before+1);
+  device.netdev_ops->ndo_open=open_dev;
+  nw_mainline_run();
+  assert(device.running && joins==sent+1 && join_waiting && status.ssid[0]=='y');
+  nw_wifi_disconnect(); nw_mainline_run();
+  assert(failures==before+1 && !ui.operation && !join_waiting);
+  printf("failed enable callbacks=%u replacement joins=%u\n",failures-before,joins-sent);
+}
+// The menu fixture shares the generated worker, control generation and codec.
+void lifecycle(void);
+void reject_open(int reject) {
+  newer_request=false;
+  device.netdev_ops->ndo_open=reject ? fail_open : open_dev;
+}
+unsigned published_joins(void) { return joins; }
+void during_publish(void (*callback)(void)) { assert(!on_publish); on_publish=callback; }
+void unlocked(void) { assert(!rtnl && !rcu && !shared && !rd.bss_lock); }
+void run_worker(unsigned ms) { ticks+=ms; nw_mainline_run(); unlocked(); }
+// Only the boottime clock advances during suspend. Leave wake accounting,
+// scan cancellation and the association deadline to the generated worker.
+u64 continuous_clock(void) { return lx_boottime_ns()/1000000; }
+void suspend_resume(unsigned ms) {
+  const unsigned before=wake_count;
+  const u64 awake=ticks;
+  slept+=ms; run_worker(0);
+  assert(ticks==awake && wake_count==before+1);
+}
+static struct sk_buff *saved_scan;
+void save_scan(void) {
+  assert(scan_waiting && !ui.operation && !saved_scan);
+  saved_scan=nl80211_build_scan_msg(&rd,&wd,false);
+  assert(saved_scan);
+}
+void deliver_scan(void) {
+  assert(saved_scan);
+  nl80211_send_scan_msg(&rd,saved_scan); saved_scan=NULL;
+}
+void finish_air(void) {
+  // A different AP ages even when the menu's own network remains up.
+  struct cfg80211_bss_ies ies={.len=3,.data={0,1,'z'}};
+  struct cfg80211_internal_bss ap={.ts=(unsigned long)ticks};
+  ap.pub.bssid[0]=2; ap.pub.bssid[5]=99; ap.pub.ies=&ies; ap.pub.channel=channel;
+  assert(scan_waiting && !ui.operation && !rd.bss_list);
+  rd.bss_list=&ap;
+  nl80211_send_scan_msg(&rd,nl80211_build_scan_msg(&rd,&wd,false));
+  rd.bss_list=NULL;
+  assert(!scan_waiting && bss_count==1 && !bsses[0].age_ms);
+}
+void check_worker_idle(void) {
+  assert(!saved_scan && !ui.operation && !radio.pending && !scan_waiting &&
+         !scan_ack_pending && !join_waiting && !teardown_pending);
+  unlocked();
+}
+void assoc_response(const u8 *bssid, unsigned status_code) {
+  struct nw_control_builder b;
+  u8 bytes[128];
+  assert(!nw_cfg80211_event_begin(&b,bytes,sizeof(bytes),NW_CONTROL_ASSOC_RESULT,0));
+  assert(!nw_control_put(&b,NW_CONTROL_ATTR_BSSID,bssid,ETH_ALEN));
+  assert(!nw_control_put_u32(&b,NW_CONTROL_ATTR_STATUS_CODE,status_code));
+  assert(!nw_cfg80211_event_send(&b));
+  unlocked();
+}
+void port_state(int up) {
+  struct nw_control_view v={0};
+  observer.event(NW_CONTROL_SET_PORT,up,&v);
+}
+// A supplicant reconnect can authenticate on the same control generation
+// without another menu JOIN_REQUEST or a pending Apple80211 association.
+static void station_request(unsigned operation, unsigned value) {
+  struct nw_control_builder b;
+  struct nw_control_view v;
+  u8 bytes[96], ssid=value;
+  assert(!nw_control_begin(&b,bytes,sizeof(bytes),NW_CONTROL_REQUEST,operation,1,owner,generation,0));
+  if (operation==NW_CONTROL_AUTHENTICATE) {
+    assert(!nw_control_put(&b,NW_CONTROL_ATTR_SSID,&ssid,1));
+  } else {
+    assert(operation==NW_CONTROL_SET_OPERSTATE);
+    assert(!nw_control_put_u32(&b,NW_CONTROL_ATTR_OPERSTATE,value));
+  }
+  assert(!nw_control_decode(bytes,b.length,&v));
+  observer.event(operation,operation==NW_CONTROL_AUTHENTICATE ? 0 : value,&v);
+}
+void authenticate(u8 ssid) { station_request(NW_CONTROL_AUTHENTICATE,ssid); }
+void oper_down(void) { station_request(NW_CONTROL_SET_OPERSTATE,0); }
+void signal_sample(const u8 *ap) { nw_mainline_signal_update(ap,-52); }
+static struct nw_control_builder old_loss;
+void save_loss(void) {
+  static u8 bytes[64];
+  assert(!nw_cfg80211_event_begin(&old_loss,bytes,sizeof(bytes),NW_CONTROL_DISCONNECTED,0));
+}
+void deliver_loss(int stale) {
+  assert(nw_cfg80211_event_send(&old_loss)==(stale ? NW_CONTROL_STALE : 0));
+}
+// The menu's timer may expire before the original physical scan drains.
+// Exercise both phases of cfg80211 ownership on the same session and generation.
+static void overlap(void) {
+  const u64 initial=generation;
+  const unsigned delays[]={0,1,4000,11999,12000,12001};
+  for (unsigned i=0;i<sizeof(delays)/sizeof(delays[0]);++i) {
+    for (unsigned aborted=0;aborted<2;++aborted) {
+      const unsigned sent=scans, notified=acks, completed=nw_wifi_stats.scans;
+      u64 first,next,copy;
+      assert(!nw_wifi_scan_request_v1(&first,NULL,0,NULL,0)); run_worker(0);
+      assert(scans==sent+1 && !ui.operation && scan_waiting==first);
+      request_scan(false); ticks=scan_deadline; run_worker(0);
+      assert(rd.scan_req && acks==notified+1 && last_ack==first && !scan_waiting);
+      const u32 mhz=5180;
+      assert(!nw_wifi_scan_request_v1(&next,NULL,0,&mhz,1) && first!=next);
+      const u64 deadline=scan_deadline;
+      run_worker(0); run_worker(0);
+      assert(scans==sent+1 && scan_waiting==next && ui.scan_id==next);
+      rd.scan_msg=nl80211_build_scan_msg(&rd,&wd,aborted);
+      assert(rd.scan_msg); free(rd.scan_req); rd.scan_req=NULL;
+      assert(nw_wifi_scan_request_v1(&copy,NULL,0,NULL,0)==1 && copy==next);
+      run_worker(delays[i]);
+      assert(scans==sent+1 && generation==initial && scan_deadline==deadline);
+      const bool expired=ticks>=deadline;
+      assert(acks==notified+1+expired && (expired ? !scan_waiting : scan_waiting==next));
+      assert(lx_pump() && !rd.scan_msg);
+      if (expired) {
+        assert(!scan_waiting && !ui.operation && nw_wifi_stats.scans==completed+!aborted);
+        assert(acks==notified+2+!aborted && last_ack==(aborted ? next : 0));
+        run_worker(0); assert(scans==sent+1);
+      } else {
+        assert(acks==notified+1 && last_ack==first && scan_waiting==next);
+        assert(nw_wifi_stats.scans==completed && ui.scan_frequency_count==1 && ui.scan_frequencies[0]==mhz);
+        run_worker(0); run_worker(0);
+        assert(scans==sent+2 && scan_waiting==next && !ui.operation);
+        nl80211_send_scan_msg(&rd,nl80211_build_scan_msg(&rd,&wd,false));
+        assert(acks==notified+2 && last_ack==next && !scan_waiting && nw_wifi_stats.scans==completed+1);
+      }
+      assert(!rd.scan_req && !rd.scan_msg && !ui.operation && !scan_ack_pending && generation==initial);
+      unlocked();
+    }
+  }
+  printf("overlap: 12 active/deferred scan completions and deadline cases passed\n");
+}
+int main(int argc, char **argv) {
+  (void)tx_count; (void)tx_bytes; (void)rx_drops;
+  static struct nw_bss_info held[UI_BSS_MAX]; bsses=held;
+  static __typeof__(*device.netdev_ops) ops={open_dev,stop_dev}; device.netdev_ops=&ops;
+  static __typeof__(*rd.ops) wireless={1}; rd.ops=&wireless;
+  static struct ieee80211_supported_band bands[3];
+  for (unsigned i=0;i<3;i++) {
+    bands[i]=(struct ieee80211_supported_band){4,1,channel+i};
+    rd.wiphy.bands[i==2?NL80211_BAND_6GHZ:i]=bands+i;
+  }
+  rd.wiphy.max_scan_ssids=1; rd.wiphy.signal_type=CFG80211_SIGNAL_TYPE_MBM;
+  primary=&device; owner=1; observer.event=event; radio.enabled=true; status.state=NW_STA_IDLE;
+  const struct nw_wifi_events ev={.scan_done=ack,.link_lost=lost,.connect_done=failed};
+  nw_wifi_set_events(&ev);
+  if (argc==2 && !strcmp(argv[1],"overlap")) { overlap(); return 0; }
+  snapshots(); teardown(); cleanup_events(); cancellation_windows(); join_timeout(); timeout_reentry();
+  enable_with_join(); lifecycle();
+  return 0;
+}

@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Appended to the ownership fixture before its scenarios. Use the real
+// request, timeout, menu callback, wake latch and MSI budget with virtual waits.
+#include "GaokunWifiMsi.h"
+extern "C" void host_interleave(int) {}
+using event_t = volatile uint32_t *;
+static gaokun_wifi_msi::Controller gMsi;
+static volatile uint32_t gMsiWake;
+enum { THREAD_UNINT, NSEC_PER_MSEC, THREAD_WAITING, THREAD_AWAKENED, THREAD_CONTINUE_NULL };
+enum Injection { Quiet, Blocked, Registering };
+static Injection inject;
+static unsigned delay, blocks, clears;
+static void thread_wakeup(event_t p) {
+    assert(p == &gMsiWake && !depth && !spins);
+    ++wakes;
+}
+static void request(uint32_t expected) {
+    inject = Quiet;
+    const unsigned prior = wakes;
+    assert(gMsiWake == expected && !nw_wifi_bss_count());
+    assert(!start(0, true) && waiting() && queued() && gScanning == kScanAir);
+    assert(gMsiWake == 1 && wakes == prior + 1);
+    const auto ticket = gAirTicket;
+    assert(ticket && !start() && ticket == gAirTicket && wakes == prior + 1);
+}
+static int current_thread() { return 0; }
+static void clear_wait(int, int) { ++clears; }
+static int assert_wait_timeout(event_t p, int, unsigned duration, int) {
+    assert(p == &gMsiWake && duration && duration <= 50 && !depth && !spins);
+    delay = duration;
+    if (inject == Registering) request(0);
+    return THREAD_WAITING;
+}
+static void thread_block(int);
+@WAKE@
+static void thread_block(int) {
+    assert(gMsiWake == kMsiWaitArmed);
+    ++blocks;
+    if (inject == Blocked) {
+        assert(delay > 17);
+        ticks += 17;
+        request(kMsiWaitArmed);
+    } else ticks += delay;
+}
+
+static void scenario(bool precise) {
+    using namespace gaokun_wifi_msi;
+    gMsi = {};
+    Controller &ctl = gMsi;
+    assert(ctl.beginAttach() && ctl.finishAttach(0));
+    ctl.handleIrq([]{return true;}, []{return 1u;}, [](uint32_t){}, []{}, []{}, []{});
+    assert(ctl.takePending() == 1 && !ctl.pollIrqMode(ticks));
+    const unsigned w = wakes, d = done, s = sends, b = blocks, c = clears;
+    const unsigned gen = scan_generation();
+    const auto base = ticks;
+    msiWait(ctl.waitBudget(ticks, 1000));
+    assert(ticks == base + 50 && !ctl.pollIrqMode(ticks) && wakes == w);
+    transport(!precise); // time out both queued and published requests
+    inject = Blocked;
+    msiWait(ctl.waitBudget(ticks, 1000));
+    assert(ticks == base + 67 && !gMsiWake && wakes == w + 1);
+    const auto original = gAirTicket;
+    const auto deadline = ticks + 12000;
+    nw_mainline_run();
+    assert(waiting() && bool(queued()) == precise && sends == s + !precise);
+    // The precise case supplies a host timer one ms before the deadline.
+    // The other case relies only on the production 50 ms fallback.
+    while (ticks < deadline) {
+        assert(waiting() && gScanning && done == d && !gMsiWake);
+        ctl.pollIrqMode(ticks);
+        const auto left = deadline - ticks;
+        unsigned limit = precise ? unsigned(left > 1 ? left - 1 : 1) : 1000;
+        const unsigned budget = ctl.waitBudget(ticks, limit);
+        assert(budget && budget <= 50);
+        const auto prior = ticks;
+        msiWait(budget);
+        assert(ticks == prior + budget && wakes == w + 1);
+        nw_mainline_run();
+    }
+    assert(ticks == deadline + (precise ? 0 : 33));
+    assert(!waiting() && !queued() && !acked() && !gScanning && done == d + 1);
+    assert(scan_generation() == gen && !nw_wifi_bss_count() && !gMsiWake);
+    assert(blocks == b + (precise ? 244 : 243));
+    transport(1);
+    ctl.pollIrqMode(ticks);
+    const auto recovery = ticks;
+    inject = Registering;
+    msiWait(ctl.waitBudget(ticks, 1000));
+    assert(ticks == recovery && !gMsiWake && clears == c + 1 && wakes == w + 2);
+    assert(gAirTicket != original);
+    nw_mainline_run();
+    assert(waiting() && !queued() && sends == s + !precise + 1);
+    finish(0);
+    assert(done == d + 2 && scan_generation() == gen + 1 && !nw_wifi_bss_count());
+    assert(!waiting() && !queued() && !acked() && !gScanning && !armed);
+    const auto rest = ctl.waitBudget(ticks, 1000);
+    assert(rest == (precise ? 33u : 50u));
+    msiWait(rest);
+    assert(ticks == recovery + rest && wakes == w + 2 && !gMsiWake);
+    std::printf("scan wake precise=%u lag=%u signals=%u blocks=%u clears=%u rest=%u done=%u\n",
+                unsigned(precise), unsigned(recovery - deadline), wakes - w, blocks - b,
+                clears - c, rest, done - d);
+}
+int main() {
+    nw_wifi_events ev{};
+    ev.scan_done = on_scan_done;
+    nw_wifi_set_events(&ev);
+    setup();
+    scenario(true);
+    scenario(false);
+}

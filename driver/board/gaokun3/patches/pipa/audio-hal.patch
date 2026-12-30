@@ -1,0 +1,372 @@
+--- a/PipaAudioPlugIn.c
++++ b/PipaAudioPlugIn.c
+@@ -21,9 +21,9 @@
+ #include "ShengAudioAbi.h"
+
+ enum {kPlugIn = kAudioObjectPlugInObject, kDevice = 2, kOutStream = 3, kVolume = 5};
+-#define kPlugInBundleID "org.unixnu.pipa.audio"
+-#define kDeviceUID "PipaAudioDevice"
+-#define kModelUID "PipaAudioModel"
++#define kPlugInBundleID "org.gaokun3.audio"
++#define kDeviceUID "Gaokun3Speaker"
++#define kModelUID "Gaokun3SpeakerModel"
+ static const Float64 kRate = SHENG_AUDIO_RATE;
+ // The time stamp period. It must exceed the safety offset plus an IO cycle, or the audio server never runs IO (i543: 8192, no writes).
+ static const UInt32 kZeroPeriod = SHENG_AUDIO_RING_FRAMES;
+@@ -31,7 +31,7 @@
+ // stamp, up to a period old, for the start, and wrote that much late (least write-ahead -734 frames with a 16384 period, i539; about
+ // -9700 with 65536, i540 to i542). Sample times stay those of the shared timeline. Playback is smooth this way (i544); i545 went back to
+ // the grid with a 32768 period and SimpleIIR, and both directions stuttered.
+-static uint64_t gZeroOrigin, gZeroSeed;
++static _Atomic uint64_t gZeroOrigin, gZeroSeed;
+
+ static AudioServerPlugInHostRef gHost;
+ static pthread_mutex_t gLock = PTHREAD_MUTEX_INITIALIZER;
+@@ -39,34 +39,54 @@
+ static io_connect_t gConnect;
+ static ShengAudioControl *gControl;
+ static int16_t *gOut;
+-static UInt32 gIoUsers;
+-static Float32 gVolume = 1.0f;   // the volume control's scalar (slider position)
++static _Atomic UInt32 gIoUsers;
++static _Atomic Float32 gVolume = 0.0f;   // the volume control's scalar (slider position)
+ static Float64 gHostTicksPerFrame;
+
+ // ---- Kernel service ------------------------------------------------------------------------------------------------------------
+-static int mapType(uint32_t type, void **out) {
++static int mapType(uint32_t type, mach_vm_size_t minimum, void **out) {
+     mach_vm_address_t address = 0;
+     mach_vm_size_t size = 0;
+     if (IOConnectMapMemory64(gConnect, type, mach_task_self(), &address, &size, kIOMapAnywhere) != kIOReturnSuccess) return -1;
++    if (!address || (address & 7) || size < minimum) {
++        IOConnectUnmapMemory64(gConnect, type, mach_task_self(), address);
++        return -1;
++    }
+     *out = (void *)(uintptr_t)address;
+     return 0;
+ }
++static bool outputReady(const ShengAudioControl *c) {
++    return c && (__atomic_load_n(&c->state, __ATOMIC_ACQUIRE) & ShengAudioOutputReady);
++}
+ static int connectService(void) {
+-    if (gControl) return 0;
++    if (gControl) return outputReady(gControl) ? 0 : -1;
+     io_service_t service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(SHENG_AUDIO_CLASS));
+     if (!service) return -1;
+     kern_return_t kr = IOServiceOpen(service, mach_task_self(), 0, &gConnect);
+     IOObjectRelease(service);
+     if (kr != KERN_SUCCESS) return -1;
+     void *control = NULL, *out = NULL;
+-    if (mapType(ShengAudioMemoryControl, &control) || mapType(ShengAudioMemoryOutput, &out)) {
+-        IOServiceClose(gConnect); gConnect = 0; return -1;
+-    }
++    if (mapType(ShengAudioMemoryControl, SHENG_AUDIO_DIAG_OFFSET+sizeof(ShengAudioDiag), &control))
++        goto fail;
+     ShengAudioControl *c = control;
+-    if (c->magic != SHENG_AUDIO_MAGIC || c->version != SHENG_AUDIO_VERSION) {IOServiceClose(gConnect); gConnect = 0; return -1;}
+-    gOut = out; gControl = c;
+-    gHostTicksPerFrame = (Float64)c->ticks_per_frame_q32 / 4294967296.0;
+-    return 0;
++    if (__atomic_load_n(&c->magic, __ATOMIC_ACQUIRE) != SHENG_AUDIO_MAGIC ||
++        c->version != SHENG_AUDIO_VERSION || !outputReady(c) ||
++        c->rate != SHENG_AUDIO_RATE || c->out_channels != SHENG_AUDIO_OUT_CHANNELS ||
++        c->ring_frames != SHENG_AUDIO_RING_FRAMES || c->period_frames != SHENG_AUDIO_PERIOD_FRAMES ||
++        c->lead_frames > SHENG_AUDIO_RING_FRAMES - 3 * SHENG_AUDIO_PERIOD_FRAMES ||
++        !c->ticks_per_frame_q32) goto fail;
++    const Float64 ticks = (Float64)c->ticks_per_frame_q32 / 4294967296.0;
++    if (ticks < 1.0 || ticks > 1e6 || fabs(ticks-gHostTicksPerFrame) > gHostTicksPerFrame/1000.0) goto fail;
++    if (mapType(ShengAudioMemoryOutput, SHENG_AUDIO_RING_FRAMES * SHENG_AUDIO_OUT_CHANNELS * sizeof(int16_t), &out))
++        goto fail;
++    gOut = out;
++    gControl = c;
++    return 0;
++fail:
++    if (control) IOConnectUnmapMemory64(gConnect, ShengAudioMemoryControl, mach_task_self(), (mach_vm_address_t)control);
++    IOServiceClose(gConnect);
++    gConnect = 0;
++    return -1;
+ }
+ static kern_return_t call(uint32_t selector) {return gConnect ? IOConnectCallScalarMethod(gConnect, selector, NULL, 0, NULL, NULL) : KERN_FAILURE;}
+
+@@ -120,9 +140,8 @@
+     (void)d;
+     gHost = host;
+     pthread_mutex_lock(&gLock);
+-    const int connected = connectService();
++    (void)connectService();
+     pthread_mutex_unlock(&gLock);
+-    os_log_error(OS_LOG_DEFAULT, "PipaAudio: loaded, service %{public}s", connected ? "not connected" : "connected");
+     if (gControl) {
+         ShengAudioDiag *diag = (ShengAudioDiag *)((uint8_t *)gControl + SHENG_AUDIO_DIAG_OFFSET);
+         diag->loads += 1;
+@@ -143,15 +162,6 @@
+                                     UInt32 qs, const void *q, UInt32 *size);
+ static OSStatus GetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID o, pid_t pid, const AudioObjectPropertyAddress *a, UInt32 qs,
+                                 const void *q, UInt32 inDataSize, UInt32 *outDataSize, void *outData);
+-
+-static void trace(AudioObjectID o, const AudioObjectPropertyAddress *a, UInt32 kind, OSStatus r) {
+-    if (!gControl) return;
+-    ShengAudioTrace *tr = (ShengAudioTrace *)((uint8_t *)gControl + SHENG_AUDIO_TRACE_OFFSET);
+-    const UInt32 info = (UInt32)o << 24 | (a->mScope >> 24) << 16 | kind | (r ? 2u : 0u);
+-    const UInt32 n = tr->count < SHENG_AUDIO_TRACE_SLOTS ? tr->count : SHENG_AUDIO_TRACE_SLOTS;
+-    for (UInt32 i = 0; i < n; ++i) if (tr->entry[i][0] == a->mSelector && tr->entry[i][1] == info) return;
+-    if (n < SHENG_AUDIO_TRACE_SLOTS) {tr->entry[n][0] = a->mSelector; tr->entry[n][1] = info; tr->count = n + 1;}
+-}
+
+ static OSStatus IsPropertySettable(AudioServerPlugInDriverRef d, AudioObjectID o, pid_t pid, const AudioObjectPropertyAddress *a, Boolean *out) {
+     (void)d; (void)pid;
+@@ -173,6 +183,7 @@
+ static OSStatus setProperty(AudioObjectID o, const AudioObjectPropertyAddress *a, UInt32 size, const void *data) {
+     if (o == kVolume && size >= sizeof(Float32)) {
+         Float32 v = *(const Float32 *)data;
++        if (!isfinite(v)) return kAudioHardwareIllegalOperationError;
+         if (a->mSelector == kAudioLevelControlPropertyDecibelValue) v = toScalar(v);
+         else if (a->mSelector != kAudioLevelControlPropertyScalarValue) return kAudioHardwareUnknownPropertyError;
+         gVolume = v < 0 ? 0 : v > 1 ? 1 : v;
+@@ -201,7 +212,6 @@
+                                 const void *q, UInt32 size, const void *data) {
+     (void)d; (void)pid; (void)qs; (void)q;
+     const OSStatus r = setProperty(o, a, size, data);
+-    trace(o, a, 1, r);
+     return r;
+ }
+
+@@ -212,7 +222,7 @@
+
+ static OSStatus GetPropertyDataSize(AudioServerPlugInDriverRef d, AudioObjectID o, pid_t pid, const AudioObjectPropertyAddress *a,
+                                     UInt32 qs, const void *q, UInt32 *size) {
+-    UInt8 scratch[1024];
++    _Alignas(16) UInt8 scratch[1024] = {0};
+     UInt32 written = 0;
+     OSStatus r = GetPropertyData(d, o, pid, a, qs, q, sizeof scratch, &written, scratch);
+     if (r == 0) *size = written;
+@@ -232,6 +242,9 @@
+ static OSStatus propertyData(AudioObjectID o, const AudioObjectPropertyAddress *a, UInt32 qs, const void *q, UInt32 inDataSize,
+                              UInt32 *outDataSize, void *outData) {
+     const AudioObjectPropertySelector s = a->mSelector;
++    if (o==kDevice && a->mScope==kAudioObjectPropertyScopeInput &&
++        (s==kAudioDevicePropertyPreferredChannelLayout || s==kAudioDevicePropertyPreferredChannelsForStereo))
++        return kAudioHardwareUnknownPropertyError;
+     // Lists every object answers, empty here: custom properties ('cust'), and on the plug-in its boxes and clock devices. The audio
+     // server's device manager reads them for each new device and drops a device whose answer is an unknown-property error (i525).
+     if (o <= kVolume && (s == kAudioObjectPropertyCustomPropertyInfoList || ((s == kAudioPlugInPropertyBoxList ||
+@@ -248,12 +261,13 @@
+         case kAudioObjectPropertyManufacturer: REPLY_STR("UniXNU");
+         case kAudioObjectPropertyOwnedObjects:
+         case kAudioPlugInPropertyDeviceList: {
++            if (!outputReady(gControl)) { *outDataSize = 0; return 0; }
+             if (inDataSize < sizeof(AudioObjectID)) {*outDataSize = 0; return 0;}
+             ((AudioObjectID *)outData)[0] = kDevice; *outDataSize = sizeof(AudioObjectID); return 0;
+         }
+         case kAudioPlugInPropertyTranslateUIDToDevice: {
+             CFStringRef uid = qs >= sizeof(CFStringRef) ? *(const CFStringRef *)q : NULL;
+-            REPLY(AudioObjectID, uid && CFStringCompare(uid, CFSTR(kDeviceUID), 0) == kCFCompareEqualTo ? kDevice : kAudioObjectUnknown);
++            REPLY(AudioObjectID, outputReady(gControl) && uid && CFStringCompare(uid, CFSTR(kDeviceUID), 0) == kCFCompareEqualTo ? kDevice : kAudioObjectUnknown);
+         }
+         case kAudioPlugInPropertyResourceBundle: REPLY_STR("");
+         default: return kAudioHardwareUnknownPropertyError;
+@@ -263,11 +277,11 @@
+         case kAudioObjectPropertyBaseClass: REPLY(AudioClassID, kAudioObjectClassID);
+         case kAudioObjectPropertyClass: REPLY(AudioClassID, kAudioDeviceClassID);
+         case kAudioObjectPropertyOwner: REPLY(AudioObjectID, kPlugIn);
+-        case kAudioObjectPropertyName: REPLY_STR("Speaker");
++        case kAudioObjectPropertyName: REPLY_STR("Gaokun3 Speakers");
+         case kAudioObjectPropertyManufacturer: REPLY_STR("UniXNU");
+         case kAudioDevicePropertyDeviceUID: REPLY_STR(kDeviceUID);
+         case kAudioDevicePropertyModelUID: REPLY_STR(kModelUID);
+-        case kAudioObjectPropertyModelName: REPLY_STR("Speaker");
++        case kAudioObjectPropertyModelName: REPLY_STR("Gaokun3 Speakers");
+         case kAudioObjectPropertySerialNumber: REPLY_STR("0001");
+         case kAudioObjectPropertyFirmwareVersion: REPLY_STR("1.0");
+         case kAudioObjectPropertyIdentify: REPLY(UInt32, 0);
+@@ -279,7 +293,7 @@
+         case kAudioDevicePropertyTransportType: REPLY(UInt32, kAudioDeviceTransportTypeBuiltIn);
+         case kAudioDevicePropertyRelatedDevices: REPLY(AudioObjectID, kDevice);
+         case kAudioDevicePropertyClockDomain: REPLY(UInt32, 0);
+-        case kAudioDevicePropertyDeviceIsAlive: REPLY(UInt32, 1);
++        case kAudioDevicePropertyDeviceIsAlive: REPLY(UInt32, outputReady(gControl));
+         case kAudioDevicePropertyDeviceIsRunning: REPLY(UInt32, gIoUsers > 0);
+         case kAudioDevicePropertyDeviceCanBeDefaultDevice: REPLY(UInt32, 1);
+         case kAudioDevicePropertyDeviceCanBeDefaultSystemDevice: REPLY(UInt32, 1);
+@@ -333,7 +347,7 @@
+         case kAudioObjectPropertyBaseClass: REPLY(AudioClassID, kAudioObjectClassID);
+         case kAudioObjectPropertyClass: REPLY(AudioClassID, kAudioStreamClassID);
+         case kAudioObjectPropertyOwner: REPLY(AudioObjectID, kDevice);
+-        case kAudioObjectPropertyName: REPLY_STR("Speaker");
++        case kAudioObjectPropertyName: REPLY_STR("Gaokun3 Speakers");
+         case kAudioObjectPropertyOwnedObjects: *outDataSize = 0; return 0;
+         case kAudioStreamPropertyIsActive: REPLY(UInt32, 1);
+         case kAudioStreamPropertyDirection: REPLY(UInt32, 0);
+@@ -380,26 +394,7 @@
+                                 const void *q, UInt32 inDataSize, UInt32 *outDataSize, void *outData) {
+     (void)d;
+     const OSStatus r = propertyData(o, a, qs, q, inDataSize, outDataSize, outData);
+-    trace(o, a, 0, r);
+-    if (r == kAudioHardwareUnknownPropertyError) {
+-        static UInt64 seen[128];
+-        static atomic_uint count;
+-        const UInt64 key = (UInt64)o << 56 ^ (UInt64)a->mSelector << 24 ^ a->mScope;
+-        unsigned n = atomic_load(&count);
+-        for (unsigned i = 0; i < n && i < 128; ++i) if (seen[i] == key) return r;
+-        n = atomic_fetch_add(&count, 1);
+-        if (n < 128) seen[n] = key;
+-        const UInt32 v = a->mSelector, sc = a->mScope;
+-        if (gControl && n < SHENG_AUDIO_DIAG_SLOTS) {
+-            ShengAudioDiag *diag = (ShengAudioDiag *)((uint8_t *)gControl + SHENG_AUDIO_DIAG_OFFSET);
+-            diag->selector[n] = v;
+-            diag->where[n] = (UInt32)o << 24 | (sc >> 24);
+-            diag->count = n + 1;
+-        }
+-        os_log_error(OS_LOG_DEFAULT, "PipaAudio: unknown property object %u selector '%c%c%c%c' scope '%c%c%c%c' element %u pid %d", o,
+-               (char)(v >> 24), (char)(v >> 16), (char)(v >> 8), (char)v, (char)(sc >> 24), (char)(sc >> 16), (char)(sc >> 8), (char)sc,
+-               a->mElement, pid);
+-    }
++    (void)pid;
+     return r;
+ }
+
+@@ -416,6 +411,8 @@
+             if (call(ShengAudioStartOutput) != KERN_SUCCESS) r = kAudioHardwareNotRunningError;
+             else {
+                 const uint64_t host = mach_absolute_time(), anchor = gControl->out_anchor_host;
++                // Odd while publishing. StartIO writers are serialized by gLock.
++                gZeroSeed++;
+                 gZeroOrigin = host > anchor ? (uint64_t)((Float64)(host - anchor) / gHostTicksPerFrame) : 0;
+                 gZeroSeed++;
+             }
+@@ -429,23 +426,37 @@
+     (void)d; (void)client;
+     if (o != kDevice) return kAudioHardwareBadObjectError;
+     pthread_mutex_lock(&gLock);
+-    if (gIoUsers && --gIoUsers == 0) {call(ShengAudioStopOutput);}
++    if (gIoUsers && --gIoUsers == 0 && call(ShengAudioStopOutput) != KERN_SUCCESS) {
++        pthread_mutex_unlock(&gLock);
++        return kAudioHardwareNotRunningError;
++    }
+     pthread_mutex_unlock(&gLock);
+     return 0;
+ }
+ static OSStatus GetZeroTimeStamp(AudioServerPlugInDriverRef d, AudioObjectID o, UInt32 client, Float64 *sampleTime, UInt64 *hostTime, UInt64 *seed) {
+     (void)d; (void)o; (void)client;
+-    if (!gControl) return kAudioHardwareNotRunningError;
+-    uint32_t seq;
+-    uint64_t anchor;
+-    do {seq = gControl->out_seq; anchor = gControl->out_anchor_host;} while ((seq & 1) || seq != gControl->out_seq);
+-    const uint64_t now = mach_absolute_time();
++    if (!outputReady(gControl)) return kAudioHardwareNotRunningError;
++    uint32_t seq=0;
++    uint64_t anchor=0, generation=0, firstFrame=0, now=0;
++    for (unsigned i=0;i<16;++i) {
++        generation = gZeroSeed;
++        if (generation & 1) continue;
++        firstFrame = gZeroOrigin;
++        seq=__atomic_load_n(&gControl->out_seq,__ATOMIC_ACQUIRE);
++        if (seq&1) continue;
++        const uint64_t value=__atomic_load_n(&gControl->out_anchor_host,__ATOMIC_RELAXED);
++        now = mach_absolute_time();
++        __atomic_thread_fence(__ATOMIC_ACQUIRE);
++        if (generation != gZeroSeed) continue;
++        if (seq==__atomic_load_n(&gControl->out_seq,__ATOMIC_RELAXED)) {anchor=value;break;}
++    }
++    if (!anchor) return kAudioHardwareNotRunningError;
+     const Float64 period = gHostTicksPerFrame * kZeroPeriod;
+-    const uint64_t origin = anchor + (uint64_t)((Float64)gZeroOrigin * gHostTicksPerFrame);
++    const uint64_t origin = anchor + (uint64_t)((Float64)firstFrame * gHostTicksPerFrame);
+     const uint64_t wraps = now > origin ? (uint64_t)((Float64)(now - origin) / period) : 0;
+-    *sampleTime = (Float64)(gZeroOrigin + wraps * kZeroPeriod);
++    *sampleTime = (Float64)(firstFrame + wraps * kZeroPeriod);
+     *hostTime = origin + (uint64_t)((Float64)wraps * period);
+-    *seed = 1 + seq / 2 + gZeroSeed;
++    *seed = 1 + seq / 2 + generation / 2;
+     return 0;
+ }
+ static OSStatus WillDoIOOperation(AudioServerPlugInDriverRef d, AudioObjectID o, UInt32 client, UInt32 op, Boolean *will, Boolean *inPlace) {
+@@ -479,11 +490,22 @@
+     } else diag->io_tc = -1;
+     mach_port_deallocate(mach_task_self(), self);
+ }
+-static inline int16_t toS16(Float32 v) {v *= 32767.0f; return (int16_t)(v > 32767.0f ? 32767 : v < -32768.0f ? -32768 : v);}
++static inline int16_t toS16(Float32 v) {if (!isfinite(v)) return 0; v *= 32767.0f; return (int16_t)(v > 32767.0f ? 32767 : v < -32768.0f ? -32768 : v);}
+ static OSStatus DoIOOperation(AudioServerPlugInDriverRef d, AudioObjectID o, AudioObjectID stream, UInt32 client, UInt32 op, UInt32 frames,
+                               const AudioServerPlugInIOCycleInfo *info, void *main, void *secondary) {
+     (void)d; (void)o; (void)client; (void)secondary;
+-    if (!gControl) return 0;
++    if (!outputReady(gControl) || !gIoUsers) return kAudioHardwareNotRunningError;
++    if (o!=kDevice || stream!=kOutStream || op!=kAudioServerPlugInIOOperationWriteMix ||
++        !info || !main || frames>SHENG_AUDIO_RING_FRAMES || !isfinite(info->mOutputTime.mSampleTime) ||
++        info->mOutputTime.mSampleTime<0 || info->mOutputTime.mSampleTime>0x1p53 ||
++        !isfinite(info->mCurrentTime.mSampleTime) || fabs(info->mCurrentTime.mSampleTime)>0x1p53)
++        return kAudioHardwareIllegalOperationError;
+     // The play position now, on the timeline GetZeroTimeStamp gives the audio server.
++    if (!frames) return 0;
+     const uint64_t host = mach_absolute_time(), anchor = gControl->out_anchor_host;
++    // Match playableOutput before touching diagnostics, PCM or the writer's timeline.
++    const uint64_t outputEnd = (uint64_t)info->mOutputTime.mSampleTime + frames;
++    if (outputEnd > SHENG_AUDIO_RING_FRAMES && (host <= anchor ||
++        (Float64)(host - anchor) / gHostTicksPerFrame < (Float64)(outputEnd - SHENG_AUDIO_RING_FRAMES)))
++        return kAudioHardwareIllegalOperationError;
+     const int64_t nowFrames = host > anchor ? (int64_t)((Float64)(host - anchor) / gHostTicksPerFrame) : 0;
+@@ -517,18 +539,45 @@
+         diag->last_host = host;
+         diag->last_end = t + frames;
+         diag->frames_total += frames;
+-        const uint64_t written = gControl->out_written;
++        const uint64_t written = __atomic_load_n(&gControl->out_written, __ATOMIC_ACQUIRE);
++        // Mix only within the published ring. An older lap aliases fresh PCM.
++        const uint64_t capacity = SHENG_AUDIO_RING_FRAMES;
++        if (t < written && written - t > capacity) {
++            const uint64_t skip = written - t - capacity;
++            if (skip >= frames) return 0;
++            src += 2 * skip;
++            t += skip;
++            frames -= (UInt32)skip;
++        }
++        // Silence only the hole still visible after this write. Fresh
++        // samples below replace the previous lap without a clearing pass.
++        if (t > written) {
++            const uint64_t gap = t - written;
++            const size_t count = gap < capacity - frames ? gap : capacity - frames;
++            const size_t at = (t - count) % capacity;
++            const size_t head = count < capacity - at ? count : capacity - at;
++            memset(gOut + 2 * at, 0, 2 * head * sizeof(*gOut));
++            if (count > head) memset(gOut, 0, 2 * (count - head) * sizeof(*gOut));
++        }
++        UInt32 i = 0;
+         if (t < written) {
+             diag->overlaps += 1;
+             if (written - t > diag->overlap_max) diag->overlap_max = (uint32_t)(written - t);
+-        }
+-        for (UInt32 i = 0; i < frames; ++i, ++t) {
+-            int16_t *dst = gOut + 2 * (t % SHENG_AUDIO_RING_FRAMES);
+-            dst[0] = toS16(dst[0] / 32767.0f + src[2 * i] * g);
+-            dst[1] = toS16(dst[1] / 32767.0f + src[2 * i + 1] * g);
+-        }
+-        if (t > gControl->out_written) gControl->out_written = t;
+-        gControl->out_written_host = host;
++            // A bad input on one channel must not silence a previous context.
++            for (; i < frames && t < written; ++i, ++t) {
++                int16_t *dst = gOut + 2 * (t % capacity);
++                const Float32 l = src[2 * i], r = src[2 * i + 1];
++                if (isfinite(l)) dst[0] = toS16(dst[0] / 32767.0f + l * g);
++                if (isfinite(r)) dst[1] = toS16(dst[1] / 32767.0f + r * g);
++            }
++        }
++        for (; i < frames; ++i, ++t) {
++            int16_t *dst = gOut + 2 * (t % capacity);
++            dst[0] = toS16(src[2 * i] * g);
++            dst[1] = toS16(src[2 * i + 1] * g);
++        }
++        __atomic_store_n(&gControl->out_written_host,host,__ATOMIC_RELAXED);
++        if (t > written) __atomic_store_n(&gControl->out_written,t,__ATOMIC_RELEASE);
+     }
+     return 0;
+ }
+@@ -554,7 +603,7 @@
+     return r;
+ }
+
+-__attribute__((visibility("default"))) void *PipaAudio_Create(CFAllocatorRef allocator, CFUUIDRef type) {
++__attribute__((visibility("default"))) void *GaokunAudio_Create(CFAllocatorRef allocator, CFUUIDRef type) {
+     (void)allocator;
+     if (!CFEqual(type, kAudioServerPlugInTypeUUID)) return NULL;
+     if (!gHostTicksPerFrame) {

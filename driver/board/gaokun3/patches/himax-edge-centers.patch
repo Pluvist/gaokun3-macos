@@ -1,0 +1,17 @@
+--- a/hx-algo.c
++++ b/hx-algo.c
+@@ -1559,5 +1559,5 @@
+ 
+-	/* Left boundary: distance = ct->x (Q8.8, 0 = grid col 0 center) */
+-	dist = ct->x;
++	/* Both expansion paths position the first cell center at Q8 128. */
++	dist = ct->x - 128;
+ 	if (dist < blend) {
+ 		push = push_max * (blend - dist) / blend;
+@@ -1577,5 +1577,5 @@
+ 
+ 	/* Top boundary */
+-	dist = ct->y;
++	dist = ct->y - 128;
+ 	if (dist < blend) {
+ 		push = push_max * (blend - dist) / blend;

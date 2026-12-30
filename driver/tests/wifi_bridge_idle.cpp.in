@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Virtual time and XNU waits. No worker thread, I/O, network or firmware.
+#include "GaokunWifiBoot.h"
+#include "GaokunWifiBridgeGate.h"
+#include "GaokunWifiMsi.h"
+#include <cassert>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+
+#ifdef NDEBUG
+#error The Wi-Fi host test requires active assertions
+#endif
+
+namespace {
+constexpr uint64_t ms = 1000000;
+enum Traffic { Idle, ShortBurst, AcrossSweep };
+struct {
+    int gw; // -1 means absent
+    Traffic traffic;
+    uint64_t ns, burstAt;
+    unsigned delay, signals, clears, blocks, pumps, startup, sweeps, yields, ready, scans;
+    unsigned remaining, handled, pending;
+    bool duringArm, irqMode, late;
+} sim;
+unsigned mode, value;
+const char *legacy;
+bool retained, admitted, gBridgeRefused;
+char gRefusalRow[96];
+bool PE_parse_boot_argn(const char *name, void *out, size_t size) {
+    if (size != sizeof(unsigned)) return false; // no join target
+    auto &arg = *static_cast<unsigned *>(out);
+    if (!std::strcmp(name, "gaokun-wifi")) arg = mode;
+    else if (legacy && !std::strcmp(name, legacy)) arg = value;
+    else if (sim.gw >= 0 && !std::strcmp(name, "gw")) arg = unsigned(sim.gw);
+    else if (retained && (!std::strcmp(name, "gaokun-wifi-ipcr") ||
+                          !std::strcmp(name, "gaokun-wifi-tail") ||
+                          !std::strcmp(name, "gaokun-wifi-qmi"))) arg = 1;
+    else return false;
+    return true;
+}
+namespace W5 {
+struct JoinTarget { bool parse(const char *, int) { assert(false); return false; } };
+}
+constexpr int joinHash = 0;
+@PROBE@
+
+void checkGate(unsigned m, const char *flag, unsigned v, bool allow) {
+    mode = m;
+    legacy = flag;
+    value = v;
+    admitted = gBridgeRefused = false;
+    gRefusalRow[0] = 0;
+    gaokun_wifi_w1_probe();
+    assert(admitted == allow && gBridgeRefused == !allow);
+    if (!allow) assert(std::strstr(gRefusalRow, "reason=no-audited-transport"));
+}
+
+using namespace gaokun_wifi_msi;
+Controller gMsi;
+volatile uint32_t gMsiWake;
+uint64_t nowNs() { return sim.ns; }
+uint64_t nowMs() { return sim.ns / ms; }
+bool gaokun_ath_healthy() { return nowMs() < 20000; }
+using event_t = volatile uint32_t *;
+enum { THREAD_UNINT, THREAD_WAITING, THREAD_AWAKENED, THREAD_CONTINUE_NULL, NSEC_PER_MSEC };
+void thread_wakeup(event_t p) { assert(p == &gMsiWake); ++sim.signals; }
+@WAKE@
+void irq(uint32_t bits) {
+    gMsi.handleIrq([] { return true; }, [=] { return bits; },
+                   [=](uint32_t v) { assert(v == bits); },
+                   [] { assert(false); }, [] { assert(false); }, gaokun_wifi_wake_irq);
+}
+int current_thread() { return 0; }
+void clear_wait(int, int) { ++sim.clears; }
+int assert_wait_timeout(event_t p, int, unsigned duration, int) {
+    assert(p == &gMsiWake && duration && duration <= 50 && !sim.remaining);
+    sim.delay = duration;
+    if (sim.duringArm) gaokun_wifi_wake_irq();
+    return THREAD_WAITING;
+}
+void thread_block(int) {
+    ++sim.blocks;
+    if (sim.traffic != Idle && sim.ns < sim.burstAt && sim.burstAt < sim.ns + sim.delay * ms) {
+        sim.ns = sim.burstAt;
+        sim.remaining = 16;
+        for (unsigned i = 0; i < 64; ++i) irq(1u << (i % 3));
+        gaokun_wifi_wake_irq(); // simultaneous TX request
+        assert(sim.signals == 2); // one at attach, one for the entire burst
+        return;
+    }
+    sim.ns += sim.delay * ms;
+}
+@WAIT@
+
+int msiAttach() {
+    assert(gMsi.beginAttach() && gMsi.finishAttach(0));
+    irq(1);
+    return 0;
+}
+void msiQuiesce() {
+    assert(!gMsiWake && !gMsi.takePending());
+    gMsi.shutdown([] { return true; }, [] {}, [] {}, gaokun_wifi_wake_irq);
+}
+void halt() { assert(false); }
+void nw_wifi_irq_mode(int enabled) { sim.irqMode = enabled; }
+void nw_wifi_irq_pending(uint32_t bits) {
+    assert(!sim.pending);
+    sim.pending = bits;
+}
+void nw_wifi_poll() {
+    if (!sim.irqMode) {
+        assert(sim.ns == sim.sweeps * 50 * ms); // TX wakes must not postpone silent RX
+        ++sim.sweeps;
+    }
+}
+@POLL@
+int platform, board, gClientLock;
+void *gClient;
+int nw_wifi_step() {
+    assert(++sim.pumps < 500);
+    if (!sim.ns) ++sim.startup;
+    poll();
+    gClient = nowMs() >= 3500 && nowMs() < 5000 ? nullptr : &sim;
+    unsigned expected = 0;
+    if (sim.pumps == 1) expected = 1;
+    if (sim.remaining == 16) expected = 7;
+    if (sim.late && sim.remaining == 8) expected = 0x80000008u;
+    assert(sim.pending == expected);
+    sim.pending = 0;
+    if (!sim.remaining) return 0;
+    assert(sim.ns == sim.burstAt + sim.handled * ms / 4 && !gMsiWake);
+    ++sim.handled;
+    --sim.remaining;
+    sim.ns += ms / 4;
+    return 1;
+}
+unsigned nw_wifi_wait_ms(unsigned limit) {
+    if (sim.traffic == AcrossSweep && sim.handled == 16 && !sim.late) {
+        // The first burst crossed the 12050 ms sweep. Work arrives after
+        // the pump returned idle but before msiWait registers its timeout.
+        assert(sim.ns == 12053 * ms && !gMsiWake);
+        sim.late = true;
+        sim.remaining = 8;
+        irq(0x80000000u);
+        irq(8);
+        assert(sim.signals == 3 && gMsiWake);
+    }
+    return sim.irqMode ? limit : 1;
+}
+void thread_yield_to_preemption() { assert(sim.handled == 8 * ++sim.yields); }
+
+// Platform and service boundaries for the unmodified GaokunAthRun.inc.
+constexpr unsigned kMsiSpi = 141, NW_STA_IDLE = 0;
+struct { unsigned stage = 4, scans, bss_seen, frames; int last_err; } nw_wifi_stats;
+struct { unsigned peak, used, count, failures; } gMem;
+struct nw_wifi_status { unsigned state, tx_rate_100kbps; int signal_dbm; uint8_t mac[6]; };
+struct nw_buffer_stats {
+    unsigned pool_hits, pool_misses, dma_allocations, dma_frees, allocation_failures, pool_cached_bytes;
+};
+struct OSString { static OSString *withCString(const char *) { return nullptr; } void release() {} };
+struct IOService {
+    static IOService *getPlatform() { return nullptr; }
+    void setProperty(const char *, OSString *) {}
+};
+void nw_wifi_set_platform(int *) {}
+int serviceStart() { return 0; }
+int nw_wifi_start(int *, int *) { return 0; }
+void gaokun_ath_fail(int) { assert(false); }
+void nw_wifi_buffer_pool_configure(unsigned) {}
+void IOLog(const char *, ...) {}
+bool sheng_ethernet_ifnet() { return true; }
+bool gaokun_ath_bind(const uint8_t *) { return true; }
+void publishAddress(const uint8_t *) {}
+void sheng_wifi_net_start(const uint8_t *) {}
+void IOLockLock(int) {}
+void IOLockUnlock(int) {}
+void gaokun_ath_report(unsigned, int, unsigned, unsigned, unsigned, unsigned, unsigned) {}
+void nw_wifi_buffer_stats_get(nw_buffer_stats *) {}
+void nw_wifi_rx_state(char *, int) {}
+// Drop the client just before grace expires. A non-idle sample after recovery
+// must restart grace again, then a populated cache retires discovery.
+void nw_wifi_status_get(nw_wifi_status *s) { s->state = nowMs() == 8500 ? 1 : NW_STA_IDLE; }
+int nw_wifi_bss_count() { return nowMs() == 12000; }
+void gaokun_wifi_power_ready() {
+    assert(sim.gw == 1 && nowMs() == (sim.ready ? 5000u : 0u));
+    ++sim.ready;
+}
+int nw_wifi_scan(const void *, int) {
+    ++sim.scans;
+    assert(sim.scans == 0);
+    return -1;
+}
+void run() {
+#include "GaokunAthRun.inc"
+}
+void exercise(int gw, Traffic traffic) {
+    const bool cross = traffic == AcrossSweep;
+    const unsigned work = cross ? 24u : traffic == ShortBurst ? 16u : 0u;
+    sim = {};
+    sim.gw = gw;
+    sim.traffic = traffic;
+    sim.burstAt = (cross ? 12049 : 12017) * ms;
+    checkGate(5, nullptr, 0, true);
+    gMsi = {};
+    gMsiWake = 0; // independent worker instance, never reset during a run
+    run();
+    assert(sim.ns == 20000 * ms && sim.sweeps == 400);
+    assert(sim.ready == (gw == 1 ? 2u : 0u) && sim.scans == 0);
+    assert(sim.late == cross && sim.handled == work && sim.yields == work / 8);
+    // An attach signal may already be consumed before the first wait.
+    assert(sim.startup >= 1 && sim.startup <= 2);
+    // A short burst splits a sleep. When busy across a sweep, the worker
+    // services that deadline in the pump and the late IRQ skips one sleep.
+    assert(sim.blocks == 400u + (traffic == ShortBurst));
+    assert(sim.pumps == sim.blocks + sim.startup - 1 + sim.handled + cross);
+    assert(gMsi.snapshot().state == Quiesced && !gMsi.live());
+    irq(8); // late vector cannot rearm the stopped worker
+    assert(!gMsi.takePending() && sim.signals == 2u + (traffic != Idle) + cross);
+    std::printf("gw=%d work=%u blocks=%u sweeps=%u pumps=%u yields=%u scans=%u\n",
+                gw, sim.handled, sim.blocks, sim.sweeps, sim.pumps, sim.yields, sim.scans);
+}
+} // namespace
+
+int main() {
+    checkGate(4, nullptr, 0, true);
+    checkGate(4, "gaokun-wifi-scan", 0, true);
+    checkGate(4, "gaokun-wifi-qmi", 1, false);
+    retained = true;
+    checkGate(4, nullptr, 0, true);
+    checkGate(4, "gaokun-wifi-scan", 1, false);
+    retained = false;
+    for (unsigned v : {0u, 1u, 2u, UINT32_MAX}) {
+        checkGate(5, "gaokun-wifi-scan", v, false);
+        checkGate(5, "gaokun-wifi-qmi", v, false);
+        if (v) checkGate(4, "gaokun-wifi-scan", v, false);
+    }
+    // Already pending, racing registration, then a genuinely quiet timeout.
+    gaokun_wifi_wake_irq();
+    msiWait(7);
+    assert(!gMsiWake && !sim.delay && !sim.blocks);
+    sim.duringArm = true;
+    msiWait(7);
+    assert(!gMsiWake && sim.clears == 1 && !sim.blocks);
+    sim.duringArm = false;
+    msiWait(7);
+    assert(!gMsiWake && sim.blocks == 1 && sim.ns == 7 * ms);
+    for (int gw : {-1, 0, 1, 2}) {
+        exercise(gw, Idle);
+        exercise(gw, ShortBurst);
+        exercise(gw, AcrossSweep);
+    }
+}

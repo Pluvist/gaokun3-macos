@@ -1,0 +1,75 @@
+--- a/hx-algo.c
++++ b/hx-algo.c
+@@ -2165,6 +2165,11 @@
+ {
+ 	s32 ex = (trk->x << 8) - trk->fx;
+ 	s32 ey = (trk->y << 8) - trk->fy;
++	s32 hz = hx_filter_hz(algo), beta = algo->track_filter_beta;
++	s32 vx = trk->fvx, vy = trk->fvy;
++	s32 ux = DIV_ROUND_CLOSEST((s64)ex * hz, 256);
++	s32 uy = DIV_ROUND_CLOSEST((s64)ey * hz, 256);
++	s64 speed2;
+ 	u32 speed, a;
+ 
+ 	if (algo->track_filter_mincutoff <= 0) {
+@@ -2173,9 +2178,57 @@
+ 		return;
+ 	}
+ 	a = hx_filter_alpha(algo, algo->track_filter_dcutoff);
+-	trk->fvx += ((s64)a * (((s64)ex * hx_filter_hz(algo) >> 8) - trk->fvx)) >> 16;
+-	trk->fvy += ((s64)a * (((s64)ey * hx_filter_hz(algo) >> 8) - trk->fvy)) >> 16;
+-	speed = int_sqrt64((s64)trk->fvx * trk->fvx + (s64)trk->fvy * trk->fvy);
++	trk->fvx += DIV_ROUND_CLOSEST((s64)a * (ux - vx), 65536);
++	trk->fvy += DIV_ROUND_CLOSEST((s64)a * (uy - vy), 65536);
++	speed2 = (s64)trk->fvx * trk->fvx + (s64)trk->fvy * trk->fvy;
++	if (!trk->anchored && beta > 0 && algo->track_filter_dcutoff > 0) {
++		s64 before = (s64)vx * vx + (s64)vy * vy;
++		s64 now = (s64)ux * ux + (s64)uy * uy;
++		s64 crossover = algo->track_filter_dcutoff / beta;
++		s64 dot = (s64)vx * ux + (s64)vy * uy;
++		s64 limit = crossover * crossover;
++		/* Even below crossover, use the turn path if |v + u| is
++		 * shorter than both speeds and |v - u| squared exceeds
++		 * the larger squared speed by more than the limit.
++		 * For raw speed above crossover, reject the jump if
++		 * the prior residual u - raw projects past the midpoint
++		 * of v. Raw is the contact step at this sample rate.
++		 */
++		bool reversal = now > speed2 && -2 * dot > max(before, now) &&
++				min(before, now) - 2 * dot > limit &&
++				(((s64)trk->vx * vx + (s64)trk->vy * vy) * hz >=
++				 dot - before / 2 ||
++				 ((s64)trk->vx * trk->vx + (s64)trk->vy * trk->vy)
++				 * hz * hz <= limit);
++
++		/* On deceleration v projects at least as far as u along u.
++		 * Once both current speeds are below crossover, bound the
++		 * residual now, without boosting gain from the old speed.
++		 */
++		if (!reversal && now <= limit &&
++		    (before <= limit || (speed2 <= limit && dot >= now))) {
++			s64 gain = before <= limit ? speed2 : now;
++
++			ex = clamp_val((s64)trk->fvx * 256 / hz, min(ex, 0), max(ex, 0));
++			ey = clamp_val((s64)trk->fvy * 256 / hz, min(ey, 0), max(ey, 0));
++			speed2 += max_t(s64, 0, gain - hz * hz);
++		} else if (dot < 0 && now > speed2) {
++			/* Opposing velocities cancel at a fast turn. Follow the
++			 * new speed but damp lateral noise during cancellation
++			 * (|v + u| < |v|). Never move past the sample.
++			 */
++			speed2 = now;
++			if (-2 * dot > now) {
++				s64 along = (s64)vx * ex + (s64)vy * ey;
++				s32 px = clamp_val(along * vx / before, min(ex, 0), max(ex, 0));
++				s32 py = clamp_val(along * vy / before, min(ey, 0), max(ey, 0));
++
++				ex = px + DIV_ROUND_CLOSEST((s64)a * (ex - px), 65536);
++				ey = py + DIV_ROUND_CLOSEST((s64)a * (ey - py), 65536);
++			}
++		}
++	}
++	speed = int_sqrt64(speed2);
+ 	a = hx_filter_alpha(algo, algo->track_filter_mincutoff +
+ 			    (s64)max(algo->track_filter_beta, 0) * speed);
+ 	trk->fx += ((s64)a * ex + (1 << 15)) >> 16;

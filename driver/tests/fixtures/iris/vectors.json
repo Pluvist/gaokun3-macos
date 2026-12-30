@@ -1,0 +1,74 @@
+{
+  "h264.au": {
+    "lengths": [
+      4505
+    ],
+    "compressed": "728569b950fe5c7ae3e95cb75aa6906ac41792880511d8d920571e1e317aef00",
+    "pictures": [
+      "6698a7cd820c2561e6715ac58af2c183086526b7386f88f0632af9fbf1e868ea"
+    ]
+  },
+  "hevc.au": {
+    "lengths": [
+      3518
+    ],
+    "compressed": "1de47bac74b3a331dcab65046da0198f07690ca40a5fbe09ce518d3634f422e8",
+    "pictures": [
+      "64909b16add6cd5fd67f3ff5799f86ba0ebc200f9224b9d08fae1f65f6791dca"
+    ]
+  },
+  "main10.au": {
+    "lengths": [
+      3506
+    ],
+    "compressed": "51c76bd4257340093b2c3137e815a199f7464d4692027f8774d8780800d8889b",
+    "pictures": [
+      "188d02e3536435f38e7357dee6cec6a4f90f183b02158f9891cf79df54eb3d72"
+    ]
+  },
+  "h264-4.au": {
+    "lengths": [
+      7456,
+      3451,
+      3708,
+      3306
+    ],
+    "compressed": "7ca35abae45194dedbfe04eda2b4e3d39b32ad74a13f18aa1844b10e22e11d85",
+    "pictures": [
+      "900b93ca07bb4321bf3ceeb788239ad8dd969fdcb7763f4e05cfe72f14808709",
+      "20c8cf4c8c51332150e2ed9e3010f835e92f94d9f636fff20f96f303a65f4568",
+      "4ed1c0b53a2c7787cf34bd13120d49b242cad11718f1921f6747d5fdc85b97a5",
+      "422eb924db43cd87f8d5e811d9a850008efeffc5b66aad81cb13bbe33e547af3"
+    ]
+  },
+  "hevc-4.au": {
+    "lengths": [
+      8518,
+      4566,
+      4685,
+      3980
+    ],
+    "compressed": "7abc664cb83e97b2760ad18faf55f077e287c50d66232200b98e70d787c3b8d0",
+    "pictures": [
+      "93a2c36835e6a1403c73e21cf7fd5815466628501727864c11149d43767b3935",
+      "fd6afe432010a78627094aacfde12a7bedf99b766ca437e44db13cdc77ac4bad",
+      "39189da14eed70c99b9f63d696e1723377ce1c77ccf58244e0d24d648d358dba",
+      "4abbe28823ca167990ea90b252ab0597c69574acb977cbcaddafeb8766766d44"
+    ]
+  },
+  "main10-4.au": {
+    "lengths": [
+      8062,
+      4581,
+      4699,
+      4002
+    ],
+    "compressed": "5c5547fac7c1cc64ec35c3fbeb664ad8e73ea528f345805df09d81d48097c208",
+    "pictures": [
+      "f0a1d922ddb187494ebf910cea043dc9b94b0e89de322edd70a059b5962e8ba3",
+      "6c5a8571ddcf4145d0356bb66a34d2e6749c7f913fca7c44fb1aa0fb83f37998",
+      "c3af34550cde66503ffb3296204f91024a51e72f9f3164bb602e6421b2bf85c2",
+      "32a327dcd64f1a5b6e25d4321c17dab84dd442e6514f454619eb61616cfb8029"
+    ]
+  }
+}

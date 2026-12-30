@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// One pump, deterministic interrupt interleavings. DBI is plain memory,
+// with a fresh status supplied per IRQ. No MMIO or real sleep is performed.
+#include "GaokunWifiMsi.h"
+#include "GaokunWifiBoot.h"
+#include <algorithm>
+#include <atomic>
+#include <cassert>
+#include <cerrno>
+#include <chrono>
+#include <cstdio>
+
+struct IOMemoryMap;
+using event_t = volatile uint32_t *;
+enum { THREAD_UNINT, THREAD_WAITING, THREAD_AWAKENED, THREAD_CONTINUE_NULL, NSEC_PER_MSEC = 1000000 };
+struct {
+    unsigned wakes, waits, clears, blocks, timeouts, pumps, masks, disables;
+    uint32_t delivered;
+    uint64_t now;
+    unsigned budget;
+    bool registered, reject, stopping;
+    bool irqMode, discover, failScan, failReport;
+    uint64_t stop, scanStart;
+    unsigned scans;
+    void (*onRegister)();
+    void (*onBlock)();
+    void (*onTimeout)();
+    void (*onPump)();
+} sim;
+void thread_wakeup(event_t);
+int assert_wait_timeout(event_t, int, unsigned, int);
+int current_thread() { return 1; }
+void clear_wait(int, int);
+void thread_block(int);
+bool gaokun_ath_irq_link() { return true; }
+bool gaokun_ath_healthy() { return !sim.stop || sim.now < sim.stop; }
+bool gaokun_ath_stopping() { return sim.stopping; }
+void msiDisableDbi() { ++sim.disables; }
+void msiMaskSpi() { ++sim.masks; }
+void halt() { assert(false); }
+uint64_t nowMs() { return sim.now; }
+void nw_wifi_irq_mode(bool enabled) { sim.irqMode = enabled; }
+void nw_wifi_irq_pending(uint32_t bits) { assert(bits); sim.delivered |= bits; }
+void nw_wifi_poll() {
+    ++sim.pumps;
+    if (sim.onPump) sim.onPump();
+}
+
+@WORKER@
+
+void thread_wakeup(event_t event) {
+    assert(event == &gMsiWake);
+    ++sim.wakes;
+    sim.registered = false;
+}
+int assert_wait_timeout(event_t event, int how, unsigned ms, int scale) {
+    assert(event == &gMsiWake && how == THREAD_UNINT && scale == NSEC_PER_MSEC);
+    assert(!sim.registered && ms);
+    ++sim.waits;
+    sim.budget = ms;
+    sim.registered = !sim.reject;
+    if (sim.onRegister) sim.onRegister();
+    return sim.reject ? THREAD_AWAKENED : THREAD_WAITING;
+}
+void clear_wait(int thread, int result) {
+    assert(thread == current_thread() && result == THREAD_AWAKENED);
+    ++sim.clears;
+    sim.registered = false;
+}
+void thread_block(int continuation) {
+    assert(continuation == THREAD_CONTINUE_NULL);
+    ++sim.blocks;
+    if (sim.onBlock) sim.onBlock();
+    if (sim.registered) {
+        sim.now += sim.budget;
+        ++sim.timeouts;
+        sim.registered = false;
+        if (sim.onTimeout) sim.onTimeout();
+    }
+}
+void reset() {
+    static uint32_t dbi[1024];
+    sim = {};
+    gMsiDbi.va = dbi;
+    gMsiWake = 0;
+    gMsi = {};
+    assert(gMsi.beginAttach() && gMsi.finishAttach(0));
+}
+void irq(uint32_t bits) {
+    gMsiDbi.va[kMsiStatus0 / 4] = bits;
+    msiIrq(nullptr);
+}
+void burst() { irq(1); irq(0x80000000u); irq(1); }
+void checkBurst() {
+    assert(!sim.registered && !gMsiWake && !sim.timeouts);
+    poll();
+    assert(sim.delivered == 0x80000001u && !gMsi.takePending());
+}
+void boundaries(bool prior) {
+    reset();
+    burst();
+    msiWait(50);
+    checkBurst();
+    assert(!sim.waits && sim.wakes == unsigned(prior));
+
+    reset();
+    sim.onRegister = burst; // signal before arm, cancel the wait
+    msiWait(50);
+    checkBurst();
+    assert(sim.clears == 1 && !sim.blocks && sim.wakes == unsigned(prior));
+
+    reset();
+    sim.reject = true;
+    sim.onRegister = burst; // failed registration must leave this signal sticky
+    msiWait(1);
+    assert(gMsiWake == 1 && !sim.blocks && !sim.clears);
+    msiWait(1);
+    checkBurst();
+    assert(sim.waits == 1);
+
+    for (int order = 0; order < 3; ++order) {
+        reset();
+        if (order == 0) sim.onBlock = burst;
+        if (order == 1) sim.onBlock = [] { gaokun_wifi_wake_irq(); burst(); };
+        if (order == 2) sim.onBlock = [] { burst(); gaokun_wifi_wake_irq(); };
+        msiWait(50);
+        checkBurst();
+        assert(sim.blocks == 1 && !sim.clears && sim.wakes == 1);
+    }
+    reset();
+    gaokun_wifi_wake_irq();
+    gaokun_wifi_wake_irq();
+    msiWait(1);
+    assert(!gMsiWake && sim.wakes == 1 && !sim.waits);
+    sim.onRegister = gaokun_wifi_wake_irq;
+    msiWait(1);
+    assert(!gMsiWake && sim.wakes == 2 && sim.clears == 1 && !sim.blocks);
+    sim.onRegister = nullptr;
+    sim.onBlock = gaokun_wifi_wake_irq;
+    msiWait(50);
+    assert(!gMsiWake && sim.wakes == 3 && !sim.timeouts);
+
+    for (bool stopping : {false, true}) {
+        reset();
+        sim.stopping = stopping;
+        if (stopping) sim.onBlock = [] { irq(1); };
+        else sim.onBlock = msiQuiesce;
+        msiWait(50);
+        assert(!gMsiWake && !sim.timeouts && sim.wakes == 1);
+        assert(sim.masks == 1 && sim.disables == 1 && !gMsi.takePending());
+        assert(gMsi.snapshot().state == gaokun_wifi_msi::Quiesced);
+    }
+    reset();
+    sim.onBlock = [] { irq(0); };
+    msiWait(1);
+    assert(sim.timeouts == 1 && sim.now == 1 && !sim.wakes && !gMsiWake);
+    irq(4); // a late IRQ after timeout must still skip the next registration
+    msiWait(1);
+    poll();
+    assert(sim.waits == 1 && sim.delivered == 4 && !gMsiWake);
+}
+
+void busyToIdle(bool prior) {
+    reset();
+    irq(1);
+    msiWait(1);
+    sim.wakes = 0;
+    // An IRQ arrives after the real poll() drained its pending bits. Model
+    // seven busy passes without msiWait(), then one attempt to go idle.
+    sim.onPump = [] { irq(1u << (sim.pumps % 32)); };
+    constexpr unsigned passes = 4096;
+    for (unsigned i = 0; i < passes; ++i) {
+        sim.delivered = 0;
+        poll();
+        assert(sim.delivered == (1u << (i % 32)));
+        if (i % 8 == 7) {
+            const unsigned budget = gMsi.waitBudget(sim.now, 1000);
+            assert(budget && budget <= gaokun_wifi_msi::kFallbackPollMs);
+            msiWait(budget);
+            assert(!sim.waits && !sim.blocks && !sim.timeouts && !gMsiWake);
+        }
+        ++sim.now;
+    }
+    sim.onPump = nullptr;
+    sim.delivered = 0;
+    poll();
+    assert(sim.delivered == 1 && !gMsi.takePending());
+    assert(sim.wakes == (prior ? passes / 8 : 0u));
+    assert(gMsi.snapshot().fallbackPolls == passes / gaokun_wifi_msi::kFallbackPollMs);
+    std::printf("busy to idle: %u passes, %u scheduler calls, %u unintended waits\n",
+                passes, sim.wakes, sim.waits);
+
+    // Timeout already removed the waiter. Inject a signal before thread_block
+    // returns, then prove the next registration can still be woken normally.
+    sim.onTimeout = burst;
+    sim.delivered = 0;
+    const auto deadline = gMsi.nextSweepMs;
+    msiWait(gMsi.waitBudget(sim.now, 1000));
+    assert(sim.now == deadline && sim.timeouts == 1 && !gMsiWake && !sim.registered);
+    poll();
+    assert(sim.delivered == 0x80000001u && !gMsi.takePending());
+    sim.onTimeout = nullptr;
+    sim.onBlock = [] { irq(2); };
+    sim.delivered = 0;
+    const unsigned wakes = sim.wakes;
+    msiWait(gMsi.waitBudget(sim.now, 1000));
+    assert(sim.waits == 2 && sim.blocks == 2 && sim.timeouts == 1 && sim.now == deadline);
+    assert(sim.wakes == wakes + 1 && !gMsiWake && !sim.registered);
+    poll();
+    assert(sim.delivered == 2 && !gMsi.takePending());
+}
+
+// Run the production loop and real worker together. These callbacks are the
+// last operation before publishing the wait and the first after publication.
+enum Source { Msi, Tx, MsiThenTx, TxThenMsi, Quiet };
+static Source source;
+static bool afterArm, original;
+void notifyOnce() {
+    if (sim.waits != 1) return;
+    assert(sim.registered && sim.now == 100 && sim.budget == 50);
+    assert(gMsiWake == (afterArm && !original ? 2u : 0u));
+    if (source == Tx || source == TxThenMsi) gaokun_wifi_wake_irq();
+    if (source == Msi || source == MsiThenTx || source == TxThenMsi) irq(4);
+    if (source == MsiThenTx) gaokun_wifi_wake_irq();
+}
+uint64_t nowNs() { return nowMs() * 1000000; }
+int msiAttach() { assert(gMsi.live()); return 0; }
+unsigned nw_wifi_wait_ms(unsigned limit) {
+    assert(sim.irqMode && limit == 1000);
+    return limit;
+}
+int nw_wifi_step() {
+    sim.delivered = 0;
+    poll();
+    const unsigned immediate = source == Quiet ? 3u : 4u;
+    assert(sim.pumps <= immediate + 1);
+    const unsigned expected = sim.pumps <= immediate ? 100u : 150u;
+    if (sim.now != expected)
+        std::fprintf(stderr, "source=%u after=%u pump=%u now=%llu expected=%u\n",
+                     unsigned(source), unsigned(afterArm), sim.pumps,
+                     static_cast<unsigned long long>(sim.now), expected);
+    assert(sim.now == expected);
+    const bool vector = source != Tx && source != Quiet;
+    assert(sim.delivered == (sim.pumps == 1 ? 1u : sim.pumps == 4 && vector ? 4u : 0u));
+    return sim.pumps <= 2;
+}
+constexpr unsigned NW_STA_IDLE = 0;
+@PLATFORM@
+
+void publishBoundary(bool prior) {
+    original = prior;
+    for (bool after : {false, true}) {
+        afterArm = after;
+        for (Source event : {Quiet, Msi, Tx, MsiThenTx, TxThenMsi}) {
+            source = event;
+            reset();
+            sim.now = 100;
+            sim.stop = 200;
+            irq(1);
+            msiWait(1); // establish live MSI without a stale startup signal
+            sim.wakes = 0;
+            if (after) sim.onBlock = notifyOnce;
+            else sim.onRegister = notifyOnce;
+            nw_wifi_stats.stage = 4;
+            run();
+            const bool active = event != Quiet;
+            const bool scheduled = active && (prior || after || event == Tx || event == TxThenMsi);
+            assert(sim.pumps == (active ? 5u : 4u));
+            assert(sim.waits == 2u + active && sim.clears == unsigned(active && !after));
+            assert(sim.blocks == 2u + (active && after) && sim.timeouts == 2);
+            assert(sim.now == 200 && !sim.registered && !gMsi.takePending());
+            assert(gMsi.snapshot().fallbackPolls == 1);
+            // The worker also explicitly wakes once on final shutdown.
+            assert(sim.wakes == 1u + scheduled && gMsiWake == 1);
+            assert(gMsi.snapshot().state == gaokun_wifi_msi::Quiesced);
+        }
+    }
+    std::puts("PASS publish boundary: 10 run-loop cases, two quiet 50 ms sleeps each");
+}
+
+int main(int argc, char **) {
+    const bool prior = argc == 2;
+    publishBoundary(prior);
+    boundaries(prior);
+    busyToIdle(prior);
+    reset();
+    irq(1);
+    msiWait(1);
+    poll();
+    sim.wakes = 0;
+    for (unsigned i = 0; i < 20; ++i) {
+        msiWait(gMsi.waitBudget(sim.now, 1000));
+        poll();
+    }
+    assert(sim.now == 1000 && sim.timeouts == 20 && !sim.wakes && !gMsiWake);
+    assert(gMsi.snapshot().fallbackPolls == 20);
+    std::printf("idle 1s virtual: %u timeouts, %u wakes\n", sim.timeouts, sim.wakes);
+
+    constexpr unsigned count = 100000;
+    double ns[7];
+    for (double &sample : ns) {
+        reset();
+        const auto start = std::chrono::steady_clock::now();
+        for (unsigned i = 0; i < count; ++i) {
+            irq(1);
+            msiWait(50);
+            poll();
+        }
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+        sample = std::chrono::duration<double, std::nano>(elapsed).count() / count;
+        assert(sim.pumps == count && sim.wakes == (prior ? count : 0u));
+        assert(!sim.waits && !sim.blocks && !gMsiWake && !gMsi.takePending());
+    }
+    std::sort(ns, ns + 7);
+    std::printf("busy: %u IRQ/wait/poll cycles, %u scheduler calls, host median %.2f ns/cycle\n",
+                count, sim.wakes, ns[3]);
+}

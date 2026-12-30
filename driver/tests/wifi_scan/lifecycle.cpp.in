@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Run the adapted menu against the C worker. Only the host clock, waits,
+// copy-in, link publication and callback scheduling are simulated here.
+#include <cassert>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+#include "nw_abi.h"
+#include "WifiScanPolicy.h"
+#include "GaokunWifiMsi.h"
+
+extern "C" {
+void unlocked();
+unsigned published_joins();
+void run_worker(unsigned);
+uint64_t continuous_clock();
+void suspend_resume(unsigned);
+void save_scan();
+void deliver_scan();
+void finish_air();
+void check_worker_idle();
+void during_publish(void (*)());
+void authenticate(uint8_t);
+void oper_down();
+void signal_sample(const uint8_t *);
+void assoc_response(const uint8_t *,unsigned);
+void port_state(int);
+void reject_open(int);
+void save_loss();
+void deliver_loss(int);
+}
+@TYPES@
+static bool gPower=true, gUserJoin, gLinkSuppressed, gKeepJoin, gKeyed;
+static unsigned depth, signals, waits, clears, assoc, up, down, power;
+static uint64_t gLinkUpMs;
+static int gLock;
+static void lck_mtx_lock(int) { unlocked(); assert(!depth++); }
+static void lck_mtx_unlock(int) { unlocked(); assert(depth--==1); }
+static uint64_t continuous_ms() { return continuous_clock(); }
+static void log(int,const char*,...) {}
+static void IOSleep(int) { assert(false); }
+extern "C" int gaokun_wifi_set_power(bool, bool);
+static bool resume_on_drop;
+static void (*on_drop)();
+static unsigned link_events, bssid_events;
+static assoc_event27 last_assoc;
+static const uint8_t old_ap[6]={2,3,4,5,6,7}, new_ap[6]={2,8,9,10,11,12};
+static void (*on_ssid)();
+static char order[64];
+static unsigned used;
+static bool recording;
+static void record(char code) {
+  if (!recording) return;
+  assert(used+1<sizeof order);
+  order[used++]=code; order[used]=0;
+}
+static void begin_order() { used=0; order[0]=0; recording=true; }
+static unsigned end_order(const char *name,const char *expected) {
+  recording=false;
+  printf("%s order=%s expected=%s\n",name,order,expected);
+  return strcmp(order,expected)!=0;
+}
+static void sheng_ethernet_wifi_link(bool live) {
+  unlocked(); assert(!depth);
+  record(live ? 'U' : 'D');
+  live ? ++up : ++down;
+  if (!live && on_drop) {
+    auto f=on_drop; on_drop=nullptr; f();
+  }
+  if (!live && resume_on_drop) {
+    resume_on_drop=false;
+    assert(!gPower && !gaokun_wifi_set_power(true,false));
+  }
+}
+static void post_event(unsigned code,const void *data,size_t length) {
+  unlocked(); assert(!depth);
+  if (code==kEvAssocDone) {
+    record('A');
+    assert(data && length==sizeof(last_assoc));
+    memcpy(&last_assoc,data,length);
+    assert(last_assoc.has_result==1);
+    ++assoc;
+  }
+  if (code==kEvLinkChanged) {
+    assert(data && length==sizeof(link_event));
+    const auto &ev=*static_cast<const link_event *>(data);
+    record(!ev.down ? '+' : ev.involuntary ? '!' : '-');
+    ++link_events;
+  }
+  if (code==kEvBssidChanged) { record('B'); ++bssid_events; }
+  if (code==kEvSsidChanged) record('S');
+  if (code==kEvSsidChanged && on_ssid) {
+    auto f=on_ssid; on_ssid=nullptr; f();
+  }
+  if (code==kEvPowerChanged) { record('P'); ++power; }
+  if (code==kEvScanDone) record('C');
+}
+using event_t=volatile uint32_t *;
+static gaokun_wifi_msi::Controller gMsi;
+static volatile uint32_t gMsiWake;
+enum { THREAD_UNINT, NSEC_PER_MSEC, THREAD_WAITING, THREAD_AWAKENED, THREAD_CONTINUE_NULL };
+static void thread_wakeup(event_t p) { unlocked(); assert(p==&gMsiWake); ++signals; }
+static int current_thread() { return 0; }
+static void clear_wait(int,int) { ++clears; }
+static void thread_block(int) { assert(false); }
+static void (*at_wait)();
+static int assert_wait_timeout(event_t,int,unsigned,int) {
+  unlocked(); assert(!depth && at_wait); ++waits;
+  auto f=at_wait; at_wait=nullptr; f(); return THREAD_WAITING;
+}
+@WAKE@
+static void sheng_wifi_wake() { gaokun_wifi_wake_irq(); }
+// Host scheduler only. The policy, timer callback, scan request and ticket
+// matching below are extracted from the adapted menu.
+using thread_call_param_t=void *;
+using thread_call_t=void (*)(void *,void *);
+enum { kMillisecondScale=1, kScanTypeCached=3 };
+static unsigned gResultsShown;
+static sheng_wifi_air gAir;
+static thread_call_t thread_call_allocate(thread_call_t fn,void *) { return fn; }
+static void clock_interval_to_deadline(unsigned ms,int,uint64_t *at) { *at=continuous_ms()+ms; }
+static struct { thread_call_t fn; void *arg; uint64_t at; } deferred;
+static void thread_call_enter1_delayed(thread_call_t fn,void *arg,uint64_t at) {
+  assert(depth==1 && fn); deferred={fn,arg,at};
+}
+@STATE@
+static int gIf = 1;
+static int ifnet_set_link_quality(int iface, int) { unlocked(); assert(!depth && iface == gIf); return 0; }
+@LINK@
+@POWER@
+static int scan_channel(uint32_t frequency) {
+  nw_wifi_status st{}; visible_status(st);
+  const uint8_t *ssid=nullptr;
+  size_t ssidLength=0;
+  unsigned scanType=0, frequencies=1;
+  uint32_t mhz[]={frequency};
+  {
+@START@
+}
+enum { kAssociate, kDisassociate, kDeauth };
+struct Request { unsigned req_len; uint8_t target; };
+static int copy_association(Request rq,assoc_parameters &a) {
+  a.ssid_length=1; a.ssid[0]=rq.target; return 0;
+}
+static int menu(uint8_t target) {
+  Request rq{sizeof(assoc_request27),target};
+  switch (target ? kAssociate : kDisassociate) {
+@SELECT@
+  }
+  return EINVAL;
+}
+static uint8_t replace_before_callback;
+static bool leave_before_callback, hold_failure;
+static int held_result=NW_RES_OK;
+static void complete(int result) {
+  unlocked(); assert(!depth);
+  if (hold_failure) {
+    assert(held_result==NW_RES_OK && result!=NW_RES_OK);
+    held_result=result; hold_failure=false; return;
+  }
+  if (replace_before_callback) {
+    assert(result==NW_RES_TIMEOUT);
+    auto target=replace_before_callback; replace_before_callback=0;
+    const unsigned sent=published_joins();
+    assert(!menu(target));
+    run_worker(0); assert(published_joins()==sent); // nested dispatch is deferred
+  }
+  if (leave_before_callback) {
+    assert(result==NW_RES_OK); leave_before_callback=false;
+    assert(!menu(0));
+  }
+  on_connect_done(result);
+}
+static void check_target(uint8_t target) {
+  nw_wifi_status st{}; visible_status(st);
+  assert(st.state==NW_STA_AUTH && st.ssid_len==1 && st.ssid[0]==target);
+  assert(gJoinPending && gAssocResult==kAssocPending && !depth);
+}
+static void check_success(uint8_t target,unsigned count) {
+  nw_wifi_status st{}; visible_status(st);
+  assert(st.state==NW_STA_UP && st.ssid_len==1 && st.ssid[0]==target);
+  assert(!memcmp(st.bssid,new_ap,sizeof new_ap));
+  assoc_event27 expected{};
+  expected.result=kAssocOk; expected.has_result=1;
+  memcpy(expected.attempts[0],new_ap,sizeof new_ap);
+  assert(assoc==count && !memcmp(&last_assoc,&expected,sizeof expected));
+  assert(gAssocResult==kAssocOk && !gJoinPending && gLinkUpMs && !depth);
+}
+static void (*before_loss)();
+static void lost(int reason) {
+  unlocked(); assert(!depth);
+  if (before_loss) { auto f=before_loss; before_loss=nullptr; f(); }
+  on_link_lost(reason);
+}
+static void reentrant_joins() {
+  const unsigned start=assoc;
+  assert(!menu(0)); run_worker(0);
+  assert(!menu('j')); run_worker(0); assoc_response(old_ap,0);
+  unsigned links=link_events;
+  // A live power SET can be followed by an immediate join inside link-down.
+  on_drop=[] {
+    assert(!gaokun_wifi_set_power(true,false));
+    assert(!menu('k'));
+  };
+  assert(!gaokun_wifi_set_power(false,false));
+  check_target('k');
+  printf("power reentry extra_assoc=%u last_result=%u extra_link=%u\n",
+         assoc-start,last_assoc.result,link_events-links); fflush(stdout);
+  assert(!on_drop && assoc==start && link_events==links);
+  run_worker(0); assoc_response(new_ap,0);
+  for (unsigned i=0;i<32;++i) port_state(1);
+  check_success('k',start+1);
+  // The new attempt can even finish before the outer leave returns.
+  assert(!menu(0)); run_worker(0);
+  assert(!menu('l')); run_worker(0); assoc_response(old_ap,0);
+  links=link_events;
+  on_drop=[] {
+    const unsigned before=assoc;
+    assert(!menu('m')); run_worker(0); assoc_response(new_ap,0); port_state(1);
+    check_success('m',before+1);
+  };
+  assert(!menu(0));
+  assert(!on_drop && link_events==links+1 && !gLinkSuppressed);
+  check_success('m',start+2);
+  // A delivered loss is still old if a join won the race after worker unlock.
+  const unsigned drops=down;
+  before_loss=[] { assert(!menu('n')); };
+  save_loss(); deliver_loss(0);
+  assert(!before_loss && down==drops && assoc==start+2); check_target('n');
+  run_worker(0);
+  // Timeout notification can also synchronously start a replacement.
+  on_drop=[] { assert(!menu('o')); };
+  run_worker(30000);
+  assert(!on_drop && assoc==start+2); check_target('o');
+  run_worker(0); port_state(1);
+  assert(assoc==start+3 && last_assoc.result==kAssocOk);
+  // Failed enable with a queued join, first alone and then with reentry.
+  assert(!gaokun_wifi_set_power(false,false)); run_worker(0);
+  reject_open(1);
+  assert(!gaokun_wifi_set_power(true,false) && !menu('p')); run_worker(0);
+  nw_wifi_status st{}; nw_wifi_status_get(&st);
+  assert(st.state==NW_STA_OFF && assoc==start+4 && last_assoc.result==kAssocFailed);
+  assert(!gJoinPending && gAssocResult==kAssocFailed);
+  for (unsigned i=0;i<32;++i) run_worker(1000);
+  assert(assoc==start+4);
+  assert(!gaokun_wifi_set_power(true,false) && !menu('q'));
+  on_drop=[] {
+    reject_open(0);
+    assert(!gaokun_wifi_set_power(true,false) && !menu('r'));
+  };
+  run_worker(0);
+  assert(!on_drop && assoc==start+4); check_target('r');
+  run_worker(0);
+  for (unsigned i=0;i<32;++i) { port_state(1); run_worker(0); }
+  assert(assoc==start+5 && last_assoc.result==kAssocOk && !gJoinPending && gLinkUpMs);
+  // During an automatic switch, the nested request owns the slot. The
+  // superseded drain must neither sleep on the new AUTH nor replace it.
+  on_drop=[] { assert(!menu('s')); };
+  assert(menu('t')==EBUSY && !on_drop);
+  check_target('s'); run_worker(0);
+  // Reentry is also possible later, from the Apple80211 notification itself.
+  const unsigned bssids=bssid_events;
+  on_ssid=[] { assert(!menu('s')); }; // same SSID, distinct attempt
+  assert(!menu(0) && !on_ssid && bssid_events==bssids && assoc==start+5);
+  check_target('s'); run_worker(0); port_state(1);
+  assert(assoc==start+6 && last_assoc.result==kAssocOk && gLinkUpMs);
+  printf("reentrant joins assoc=%u recovered=%u\n",assoc-start,last_assoc.result);
+}
+static void late_failures() {
+  const unsigned start=assoc;
+  // Hold the actual worker completion after it drops boundary_lock. Deliver
+  // each old error during replacement AUTH and again in a separate UP case.
+  for (unsigned i=0;i<4;++i) {
+    assert(!menu(0)); run_worker(0);
+    assert(!menu('u')); run_worker(0);
+    hold_failure=true;
+    if (i&1) run_worker(30000);
+    else assoc_response(old_ap,17);
+    assert(!hold_failure && held_result==((i&1) ? NW_RES_TIMEOUT : NW_RES_REJECTED));
+    assert(!menu('v')); run_worker(0); check_target('v');
+    if (i>=2) { assoc_response(new_ap,0); port_state(1); check_success('v',start+i+1); }
+    const unsigned before=assoc, drops=down, rises=up, links=link_events;
+    complete(held_result); held_result=NW_RES_OK;
+    assert(assoc==before && down==drops && up==rises && link_events==links);
+    if (i<2) { check_target('v'); assoc_response(new_ap,0); port_state(1); }
+    check_success('v',start+i+1);
+  }
+  // A current rejection still has to complete once.
+  assert(!menu(0)); run_worker(0);
+  assert(!menu('w')); run_worker(0); assoc_response(old_ap,17);
+  for (unsigned i=0;i<32;++i) run_worker(1000);
+  assert(assoc==start+5 && last_assoc.result==kAssocFailed && !gJoinPending);
+  printf("late reject/timeout AUTH+UP replacements=%u current_reject=%u payload=%zu\n",
+         assoc-start-1,last_assoc.result,sizeof(last_assoc));
+}
+static void automatic_join() {
+  authenticate('x'); assoc_response(new_ap,0); port_state(1);
+}
+static void start_x() {
+  assert(!menu(0)); run_worker(0);
+  assert(!menu('x')); run_worker(0); assoc_response(old_ap,0);
+}
+static void (*before_signal)();
+static void update(const nw_wifi_status *sample) {
+  unlocked(); assert(!depth);
+  if (before_signal) { auto f=before_signal; before_signal=nullptr; f(); }
+  on_link_update(sample);
+}
+static void sleep_reconnect() {
+  start_x(); port_state(1);
+  for (unsigned cycle=0;cycle<2;++cycle) {
+    const unsigned before=assoc, sent=published_joins(), completed=scan_generation();
+    run_worker(SHENG_WIFI_RESCAN_MS+1);
+    begin_order();
+    assert(!scan_channel(2412) && gScanning==kScanAir);
+    run_worker(0); finish_air();
+    assert(!gScanning && scan_generation()==completed+1);
+    assert(!scan_channel(2412) && gScanning==kScanDeferred && gResultsShown==24);
+    run_worker(2000);
+    const auto dequeued=deferred;
+    assert(dequeued.fn && dequeued.at==continuous_ms());
+    assert(!scan_channel(5180) && gScanning==kScanAir);
+    run_worker(0); save_scan(); save_loss();
+    if (!cycle) assert(!menu(0));
+    else {
+      assert(!gaokun_wifi_set_power(false,false));
+      assert(!gaokun_wifi_set_power(true,false));
+    }
+    assert(!menu('x'));
+    suspend_resume(65000); check_target('x');
+    nw_bss_info ap{};
+    assert(!nw_wifi_bss_get(0,&ap) && ap.age_ms==67000 && sheng_wifi_held_stale(ap.age_ms));
+    assert(!gScanning && published_joins()==sent+1);
+    deliver_loss(1); check_target('x');
+    assoc_response(new_ap,0); port_state(1); port_state(1);
+    check_success('x',before+1);
+    port_state(0); oper_down(); automatic_join();
+    run_worker(SHENG_WIFI_RESCAN_MS+1);
+    assert(!scan_channel(5180) && gScanning==kScanAir);
+    run_worker(0);
+    const uint64_t live=gAirTicket;
+    deliver_scan(); dequeued.fn(nullptr,dequeued.arg); deliver_loss(1);
+    assert(gScanning==kScanAir && gAirTicket==live && scan_generation()==completed+1);
+    finish_air();
+    for (unsigned i=0;i<32;++i) { run_worker(1000); port_state(1); }
+    check_worker_idle(); check_success('x',before+1);
+    assert(!gScanning && scan_generation()==completed+2 && published_joins()==sent+1);
+    // C is scan done. An explicit leave acknowledges the cancelled air scan.
+    // Power-off retires it silently. The new scan completes exactly once.
+    assert(!end_order(cycle ? "resume-power" : "resume-leave",
+                      cycle ? "CD-SBPPUASB+D!SBUSB+C" : "CD-SBCUASB+D!SBUSB+C"));
+  }
+}
+static void publication_order() {
+  unsigned stale=0;
+  // U/D are BSD link changes, A/S/B association and name notifications,
+  // +/-/! Apple80211 link up, requested down and involuntary down.
+  for (int cycle=0;cycle<2;++cycle) {
+    start_x();
+    if (cycle) on_ssid=[] {
+      assert(!gaokun_wifi_set_power(false,false));
+      assert(!gaokun_wifi_set_power(true,false));
+    };
+    else on_ssid=[] { assert(!menu(0)); };
+    begin_order(); port_state(1);
+    stale+=end_order(cycle ? "power" : "leave",cycle ? "UASD-SBPP" : "UASD-SB");
+    assert(!on_ssid && !gJoinPending && !gLinkUpMs && gLinkSuppressed && gPower);
+    run_worker(0);
+  }
+  start_x(); port_state(1);
+  const unsigned completed=assoc;
+  begin_order(); port_state(0); oper_down(); automatic_join();
+  stale+=end_order("auto","D!SBUSB+");
+  assert(assoc==completed && !gJoinPending && gLinkUpMs && gAssocResult==kAssocOk);
+  // Finish reconnect from link-down itself, before the old KEV sequence.
+  on_drop=automatic_join;
+  begin_order(); oper_down();
+  stale+=end_order("nested-auto","DUSB+");
+  assert(!on_drop && assoc==completed && !gJoinPending && gLinkUpMs && gAssocResult==kAssocOk);
+  begin_order(); signal_sample(new_ap);
+  stale+=end_order("current-signal","+");
+  for (int finish=0;finish<2;++finish) {
+    start_x(); port_state(1);
+    if (finish) before_signal=[] { assert(!menu('x')); run_worker(0); automatic_join(); };
+    else before_signal=[] { assert(!menu('x')); };
+    begin_order(); signal_sample(old_ap);
+    stale+=end_order(finish ? "signal-UP" : "signal-AUTH",finish ? "D-SBUASB+" : "D-SB");
+    assert(!before_signal);
+  }
+  // Replace a JOIN after enqueue but before the worker retires its copy.
+  // The payload is byte-identical. A loss from the first send cannot own it.
+  assert(!menu(0)); run_worker(0);
+  const unsigned sent=published_joins();
+  assert(!menu('x'));
+  during_publish([] { save_loss(); assert(!menu('x')); });
+  run_worker(0); check_target('x');
+  const unsigned before=assoc;
+  deliver_loss(0); run_worker(0);
+  const unsigned count=published_joins()-sent;
+  printf("same-target sends=%u old_completions=%u stale_orders=%u\n",count,assoc-before,stale);
+  fflush(stdout);
+  assert(!stale && count==2 && assoc==before);
+  check_target('x'); deliver_loss(1);
+  assoc_response(new_ap,0); port_state(1); check_success('x',before+1);
+}
+extern "C" void lifecycle() {
+  nw_wifi_events ev{}; ev.connect_done=complete; ev.link_lost=lost; ev.link_update=update; ev.scan_done=on_scan_done;
+  nw_wifi_set_events(&ev);
+  const unsigned initial=published_joins();
+  assert(!menu('a')); msiWait(1); run_worker(0); save_loss();
+  assert(!menu('b') && !menu('c'));
+  deliver_loss(0); check_target('c'); // old generation, newer UI still queued
+  assert(signals==2 && !waits && assoc==2);
+  msiWait(1); run_worker(0); deliver_loss(1); check_target('c');
+  assert(published_joins()==initial+2); // unsent b was replaced by c
+  for (unsigned i=0;i<32;++i) {
+    port_state(1);
+    assert(!gaokun_wifi_set_power(true,false));
+  }
+  assert(gUserJoin && !gKeyed && gLinkUpMs==continuous_ms());
+  assert(assoc==3 && up==1 && power==32 && signals==2 && !gMsiWake);
+  save_loss();
+  at_wait=[] { assert(!menu(0)); };
+  msiWait(1); // the disconnect wakes the worker between registration and block
+  assert(waits==1 && clears==1 && !gMsiWake && signals==3);
+  const unsigned before=down;
+  deliver_loss(0); port_state(1); run_worker(0); deliver_loss(1);
+  assert(down==before && up==1 && !gJoinPending && gLinkSuppressed);
+  assert(!menu('d')); msiWait(1); run_worker(0); run_worker(29999);
+  check_target('d');
+  replace_before_callback='e'; run_worker(1);
+  printf("timeout replacement pending=%u assoc=%u wakes=%u\n",unsigned(gJoinPending),assoc,signals);
+  fflush(stdout);
+  check_target('e'); assert(assoc==3 && !replace_before_callback);
+  msiWait(1); run_worker(0); assert(published_joins()==initial+4);
+  port_state(1); port_state(1);
+  assert(assoc==4 && up==2 && gAssocResult==kAssocOk && !gJoinPending);
+  for (unsigned i=0;i<32;++i) port_state(0);
+  assert(down==before+1 && !depth && !gMsiWake && signals==5);
+  // With no replacement, the same timeout must still complete exactly once.
+  assert(!menu('f')); msiWait(1); run_worker(0); run_worker(30000); run_worker(30000);
+  assert(!gJoinPending && gAssocResult==kAssocTimeout && assoc==5 && signals==6);
+  // User leaves after the worker accepted success, before menu delivery.
+  assert(!menu('g')); msiWait(1); run_worker(0);
+  leave_before_callback=true; port_state(1);
+  assert(!leave_before_callback && gLinkSuppressed && !gJoinPending);
+  assert(gAssocResult==kAssocFailed && assoc==6 && up==2 && signals==8);
+  msiWait(1); run_worker(0);
+  assert(!gLinkUpMs && !gMsiWake && !depth);
+  // Publishing link-down can synchronously request power again. The old
+  // teardown must never run after this new request or hold the menu lock.
+  const unsigned old_down=down, old_assoc=assoc;
+  resume_on_drop=true;
+  assert(!gaokun_wifi_set_power(false,false));
+  assert(!resume_on_drop && gPower && !depth && down==old_down+1);
+  run_worker(0);
+  nw_wifi_status resumed{}; visible_status(resumed);
+  assert(resumed.state==NW_STA_IDLE);
+  complete(NW_RES_FAILED); complete(NW_RES_OK);
+  assert(assoc==old_assoc && down==old_down+1);
+  assert(!menu('h')); run_worker(0); check_target('h');
+  assert(!gaokun_wifi_set_power(false,false)); run_worker(0);
+  assert(!gPower && !gJoinPending && down==old_down+2 && assoc==old_assoc+1);
+  assert(!gaokun_wifi_set_power(false,false)); run_worker(0);
+  assert(down==old_down+2 && assoc==old_assoc+1);
+  assert(!gaokun_wifi_set_power(true,false)); run_worker(0);
+  assert(!menu('i')); run_worker(0); check_target('i'); port_state(1);
+  assert(up==3 && assoc==old_assoc+2 && !gLinkSuppressed && !gJoinPending);
+  printf("lifecycle up=%u down=%u assoc=%u power=%u signals=%u waits=%u clears=%u\n",
+         up,down,assoc,power,signals,waits,clears);
+  reentrant_joins();
+  late_failures();
+  sleep_reconnect();
+  publication_order();
+  unlocked();
+}

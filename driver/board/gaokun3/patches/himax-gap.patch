@@ -1,0 +1,60 @@
+--- a/hx-algo.c
++++ b/hx-algo.c
+@@ -2409,6 +2409,36 @@
+ 	return found;
+ }
+ 
++/*
++ * After one empty scan, the difference between matched positions spans
++ * two scans. For a confirmed solo drag use the midpoint between a stop
++ * and continuing at that two-scan mean. This only changes the next
++ * prediction, never the search radius or the initial reacquisition.
++ */
++static bool hx_gap_drag(const struct hx_algo *a, const struct hx_track *t,
++			const struct input_mt_pos *p)
++{
++	s64 vx = t->vx, vy = t->vy;
++	s64 speed2 = vx * vx + vy * vy;
++	s64 r = a->track_tap_radius;
++
++	if (t->anchored || t->debounce || !a->touch_active || !a->fw_finger ||
++	    a->track_smoothing || a->track_jump_dist2 || !a->debounce_strong ||
++	    a->contact_count != 1 || a->contacts[0].signal_sum < a->debounce_strong ||
++	    t->signal_sum < a->debounce_strong ||
++	    (s64)t->signal_sum * 100 < (s64)a->track_tap_fall * t->sig_peak ||
++	    (s64)a->contacts[0].signal_sum * 100 < (s64)a->track_tap_fall * t->sig_peak)
++		return false;
++
++	/* The returning contact must have reached the forward prediction. */
++	if (speed2 <= r * r || (p->x - t->x) * vx + (p->y - t->y) * vy < speed2)
++		return false;
++	for (int i = 0; i < HIMAX_MAX_TOUCH; ++i)
++		if (&a->tracks[i] != t && a->tracks[i].active)
++			return false;
++	return true;
++}
++
+ void hx_track_contacts(struct hx_algo *algo,
+ 		       struct input_mt_pos *det, int det_cnt)
+ {
+@@ -2556,6 +2586,8 @@
+ 		}
+ 
+ 		/* Update position: smooth or direct. */
++		bool gap = trk->missed == 1 && det_cnt == 1 &&
++			   hx_gap_drag(algo, trk, &det[m->det_idx]);
+ 		trk->vx = det[m->det_idx].x - trk->x;
+ 		trk->vy = det[m->det_idx].y - trk->y;
+ 		if (algo->track_smoothing) {
+@@ -2609,6 +2641,11 @@
+ 				hx_track_unanchor(algo, trk);
+ 		}
+ 
++		/* Preserve the measured step for the position filter above. */
++		if (gap) {
++			trk->vx = DIV_ROUND_CLOSEST(trk->vx, 4);
++			trk->vy = DIV_ROUND_CLOSEST(trk->vy, 4);
++		}
+ 		track_matched[m->track_idx] = true;
+ 		det_used[m->det_idx]        = true;
+ 	}

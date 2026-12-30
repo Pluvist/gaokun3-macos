@@ -1,0 +1,88 @@
+--- a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
++++ b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
+@@ -2655,4 +2655,5 @@
+     return sIsWs;
+ }
++extern "C" void nm_a690_configure_filter_waves(bool);
+
+ static inline BOOL nm_v2_is_replayd_proc(void) {
+@@ -3270,4 +3271,5 @@
+         gGkM9Flags.store(m9, std::memory_order_release);
+         nm_v2_a690_set_m9_flags(m9);
++        nm_a690_configure_filter_waves((m9 & 1u) && nm_v2_is_window_server_proc());
+     }
+
+--- a/cpp/air-to-nir/src/air_cache.cpp
++++ b/cpp/air-to-nir/src/air_cache.cpp
+@@ -26,4 +26,14 @@
+ #include <unistd.h>
+ #include <vector>
++
++// Keep the policy in the compiler. Standalone AIR tools have no
++// WindowServer constructor and always use the standard IR3 policy.
++static std::atomic<bool> sA690FilterWaves{false};
++extern "C" void nm_a690_configure_filter_waves(bool enabled) {
++    sA690FilterWaves.store(enabled, std::memory_order_release);
++}
++extern "C" bool nm_a690_filter_waves_enabled(void) {
++    return sA690FilterWaves.load(std::memory_order_acquire);
++}
+
+ namespace {
+@@ -579,4 +589,10 @@
+     put_u32(buf, NM_AIR_CABI_VERSION);
+     put_u32(buf, chip_id);
++    // Isolate M9 fragment variants from the ordinary AIR cache. Stitched
++    // entries can lack a primary function record.
++    if (chip_id == 0x06090000u && (!primary_fe || primary_fe->type == 1u) &&
++        nm_a690_filter_waves_enabled()) {
++        put_lstr(buf, "a690-filter-waves-v1");
++    }
+     put_lstr(buf, nm_air_compiler_revision());
+     const char *ir3_dbg = std::getenv("IR3_SHADER_DEBUG");
+--- a/cpp/air-to-nir/src/ir3_pipeline.cpp
++++ b/cpp/air-to-nir/src/ir3_pipeline.cpp
+@@ -14,4 +14,6 @@
+ #include <unordered_set>
+ #include <vector>
++
++extern "C" bool nm_a690_filter_waves_enabled(void);
+
+ #ifdef NM_AIR_HAS_MESA
+@@ -34,4 +36,27 @@
+ #ifdef NM_AIR_HAS_MESA
+ namespace {
++
++// The A690 compositor's compact half-precision filters hide sampler stalls
++// better at 64 lanes. Leave mixed texel fetches and ALU-heavy shaders to IR3.
++bool a690_sampler_bound_filter(nir_shader *nir) {
++    unsigned samples = 0;
++    unsigned alu = 0;
++    nir_foreach_function_impl (impl, nir) {
++        nir_foreach_block (block, impl) {
++            nir_foreach_instr (instr, block) {
++                if (instr->type == nir_instr_type_alu) {
++                    ++alu;
++                } else if (instr->type == nir_instr_type_tex) {
++                    const auto *tex = nir_instr_as_tex(instr);
++                    if ((tex->op != nir_texop_tex && tex->op != nir_texop_txl) ||
++                        tex->def.bit_size != 16 || tex->sampler_dim != GLSL_SAMPLER_DIM_2D ||
++                        tex->is_array || tex->is_shadow) return false;
++                    ++samples;
++                }
++            }
++        }
++    }
++    return samples >= 5 && samples <= 16 && alu <= 7 * samples;
++}
+
+ std::string nir_to_string(nir_shader *s) {
+@@ -11598,5 +11623,7 @@
+     }();
+     struct ir3_shader_options sh_opts{};
+-    if ((entry.stage == AirStage::Fragment && res.meta.uses_subgroups) ||
++    const bool single_filter = chip_id == 0x06090000u && entry.stage == AirStage::Fragment &&
++                               nm_a690_filter_waves_enabled() && a690_sampler_bound_filter(nir);
++    if (single_filter || (entry.stage == AirStage::Fragment && res.meta.uses_subgroups) ||
+         (s_small_tpg_single && tpg_total >= 1ULL && tpg_total <= 64ULL)) {
+         // Force single wavesize (64) for FS subgroup shaders so nir_load_subgroup_size
