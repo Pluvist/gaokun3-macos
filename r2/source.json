@@ -15,7 +15,7 @@
   "tests/fixtures/iris/main10-4.au",
   "tests/fixtures/iris/main10.au"
  ],
- "sha": "a4a307129539de62f9da59be9f56bc141208608f",
+ "sha": "cf64df1275d9dcd7ca55087c20093b96ab66d3cf",
  "source": {
   ".gitattributes": [
    "b1156170737e856eb224bac141f0a4f55e4ada3b3520592ecc8c4f331c19a76e",
@@ -382,7 +382,7 @@
    "100644"
   ],
   "board/gaokun3/native/GaokunAthWorker.inc": [
-   "dfef13d72d01af2ea3ee4b499d6a019b732e7e984a68a45e1803b02cfbf495a2",
+   "a3e69ceeebd1e1634798cd98ebb1cb6fb13c550ef3e7283d162110a4036ef171",
    "100644"
   ],
   "board/gaokun3/native/GaokunAudioReach.h": [
@@ -410,7 +410,7 @@
    "100644"
   ],
   "board/gaokun3/native/GaokunBootArgs.h": [
-   "ae67db7c00646ea9a4d7cd3dcbb6303ac1b350952f14d6f3dc25f9c9f37114c3",
+   "698ba5efd5e9f87d5c24b549313ff44675c08cd344f5cee35b94ce96c6ea3f2d",
    "100644"
   ],
   "board/gaokun3/native/GaokunBootLog.h": [
@@ -422,7 +422,7 @@
    "100644"
   ],
   "board/gaokun3/native/GaokunBtCore.h": [
-   "0d5906f6b5cc37009d85b366b7e6ec1de3db74a5a2fc839a5d2bd7fe35ae1925",
+   "ca8a6328d0a0427ecf5efd7b265edd74d21061d497f9fe10c58ff12ac2d90704",
    "100644"
   ],
   "board/gaokun3/native/GaokunBtHci.h": [
@@ -878,11 +878,11 @@
    "100644"
   ],
   "board/gaokun3/native/GaokunTouch.cpp": [
-   "5479d09b1090d84e7d2e2e55494a7ac8eb47cc3d6b6a8acddcc7d09265c465a4",
+   "d0dc0c1b8161343822a846abc2a626fc8f2fac6d43ccd3d9c4b91f40afa871b8",
    "100644"
   ],
   "board/gaokun3/native/GaokunTouchPointer.h": [
-   "0a7be0ac7e5a065454c8ea1bcfbcff322988a45defe8419b7d710c9e8572ee98",
+   "2ccaa14afef0f7d5efbf517ffe3fd462186d331e6d32fa774c013a61911218bb",
    "100644"
   ],
   "board/gaokun3/native/GaokunTouchReset.h": [
@@ -990,7 +990,7 @@
    "100644"
   ],
   "board/gaokun3/native/GaokunWifiBoot.h": [
-   "231afd51c30870b7da31dd53d7f9a1761770abcaf693a2911fa9448c69d887f4",
+   "6fe6428a33596c10b8c9fcce325b15f966f2afebdbd442623544d9988e24d5d1",
    "100644"
   ],
   "board/gaokun3/native/GaokunWifiBridgeGate.h": [
@@ -1010,7 +1010,7 @@
    "100644"
   ],
   "board/gaokun3/native/GaokunWifiFw.h": [
-   "0694a5e554c3adfde4a2b65d92703b03850e65025d8e1d7511117429268c2d36",
+   "4cf768cd83f1148e8ca3f6d6da78d6ef50e428fa826d1761a7e59ce0710ab7f6",
    "100644"
   ],
   "board/gaokun3/native/GaokunWifiHtcWmi.h": [
@@ -1050,7 +1050,7 @@
    "100644"
   ],
   "board/gaokun3/native/GaokunWifiProbe.cpp": [
-   "b23083585140a224ea6d7210f32b6b7cb4cd3309c9cbcc1396c3e782c8cfb098",
+   "fc15edd843fc2291da2cd2f9dffd9f3a4b71e39f282182a19dff3303c61a6b9c",
    "100644"
   ],
   "board/gaokun3/native/GaokunWifiProbe.h": [
@@ -1110,7 +1110,7 @@
    "100644"
   ],
   "board/gaokun3/native/Himax/GaokunSpi.cpp": [
-   "7dce2ff2cb2766c1312cd1bdc2c74db695fbf8bec542937c742b47f53638b213",
+   "034289f6b6ef6be72e96e3d76923faf8181566b470479d578ff95f95a32496b4",
    "100644"
   ],
   "board/gaokun3/native/Himax/GaokunSpi.h": [
@@ -2282,7 +2282,7 @@
    "100644"
   ],
   "tests/bt_tty/bridge_host.cpp": [
-   "5c9dbafb67eaddb11ef132be506f3d9d00804a02b012bf8d9c3a1dab6f76b3e4",
+   "296c60c18eb3d0785e39dba729e0e8b6aa1ff7eaff5ceacc200627b3fa272480",
    "100644"
   ],
   "tests/bt_tty/bridge_tty.c": [
@@ -2430,7 +2430,7 @@
    "100644"
   ],
   "tests/check_rework.py": [
-   "d9d14ed4fdf3d0a078324112b0c7ceb80243dc01d7205edf41cb1e2e66f36928",
+   "34c53852ecdb52c7a84fc85fe8e616fee751b333f8ad8420d04220ba1191b293",
    "100644"
   ],
   "tests/cover_input.py": [
@@ -2635,6 +2635,14 @@
   ],
   "tests/gaokun_bt_core.cpp": [
    "834595cb98cad48e787b75dc3258d904847e5f96317e7a8c518ed007136e3d02",
+   "100644"
+  ],
+  "tests/gaokun_bt_h4_rx.c": [
+   "4426d21cc62fbb2fcf64d773e896706fa8cb1ae1079a888c85b19b1f04316a1c",
+   "100644"
+  ],
+  "tests/gaokun_bt_ibs_wake.cpp": [
+   "46855065d0365c96ca062cff2d9036368451c81348621e24351ec1aa152c7c4d",
    "100644"
   ],
   "tests/gaokun_bt_idle.cpp": [
@@ -3786,7 +3794,7 @@
    "100644"
   ],
   "tests/test_touch_recovery.py": [
-   "d1fc83574c7db540533579c4edf23cb6ba19f30df9de89ffd58f38f2832cde24",
+   "fc0355746f203a62e3ef4bea04119de821b1ccef7b732e5672dae613eb57c913",
    "100644"
   ],
   "tests/test_touch_wifi_menu.py": [
@@ -3863,6 +3871,10 @@
   ],
   "tests/touch_spi_host.cpp": [
    "2eb9a5cba354dbbe1ce3c520e6d477bb7514dbc7b0f91ad2bf55087cef8d2b30",
+   "100644"
+  ],
+  "tests/touch_window_host.cpp": [
+   "511e7646df1dbb20dc88de3d13366f4bf1d316d4770920a326fbf2996cf022fd",
    "100644"
   ],
   "tests/tpad_motion_host.cpp": [
@@ -4009,6 +4021,10 @@
    "3ceaebb1f36869dab85a9b3dca1daeb5f89fc159634a93a9213dde4ecfc058c9",
    "100644"
   ],
+  "tests/wifi_installed_fw_host.cpp": [
+   "7e0fc3649baa229759e601371c8c14849b7e3b868d9cc24e995c57c3613ade77",
+   "100644"
+  ],
   "tests/wifi_link_host.py": [
    "fae96ffa02e11284546768c47075b82e2dc15f38d4695f757b0aa33386aa15f7",
    "100644"
@@ -4046,15 +4062,15 @@
    "100644"
   ],
   "tests/wifi_scan/cold_scan.c.in": [
-   "8c651629d1377cb4efdb74bb24240768b6e226380f627c4199b26fe4fb67b0a9",
+   "969531e25b0e760d73b6acccd429d172350f2ec505955bc1ffc0151de16fa84c",
    "100644"
   ],
   "tests/wifi_scan/cold_scan.cpp.in": [
-   "b98fadfef289c64f74387919de3870ecfdf1914d3a8235a631e165f78e49ac94",
+   "682abc33cdb4240b33c3388e63d1d0121d3de9e6bcbc5316ffa68604d7a92f7a",
    "100644"
   ],
   "tests/wifi_scan/cold_scan.py": [
-   "8a60b320da679bf99028bfc8c747357216ca49024916bc8c400b0b74d094e2a0",
+   "9fb56813f5ec5af2ee2dc99807ebd354e5ebcfe78b8c20b170b6f7ebeb9047a5",
    "100644"
   ],
   "tests/wifi_scan/driver.c.in": [
@@ -4081,6 +4097,18 @@
    "6f1b3c9c022f8a9fffc7509b72e32e4099aa300ab86792701a48496d703af04b",
    "100644"
   ],
+  "tests/wifi_scan/scan_window.c.in": [
+   "68252ceaae5377b3ed0aa18434c7353e32207da2a0486fa6304ccb61bb9072a5",
+   "100644"
+  ],
+  "tests/wifi_scan/scan_window.cpp.in": [
+   "284ca0380d1097ff9c76dc96d03499b6f184663d887ed0df8c0e1e8a17601a00",
+   "100644"
+  ],
+  "tests/wifi_scan/scan_window.py": [
+   "d666adb79d19e62355a1e5721099016e8295e954c5e8dc7940334faa22dfc76a",
+   "100644"
+  ],
   "tests/wifi_scan/wake.cpp.in": [
    "736d8bb04b790da0c16806f50258aaed42bb6089693892988cfdea1a44eac991",
    "100644"
@@ -4094,7 +4122,15 @@
    "100644"
   ],
   "tests/wifi_worker_idle_host.cpp": [
-   "e1d7bb5341a96dc9da10c573c8b9cb6b946bed1107db7f892ae103c6d460bc54",
+   "0159ba0c7f07aae003f805e6b4d52ba82acf20f2bf6fe66d86630acebe527a2b",
+   "100644"
+  ],
+  "tests/wifi_worker_stop.cpp.in": [
+   "86c2b7b76b6e55bd793787727f13887c09099e6e90298fcb4923f97f17b05a3f",
+   "100644"
+  ],
+  "tests/wifi_worker_stop.py": [
+   "ab50771aee916adf56de262a3c2f94c505c9f10b4d180d97178e6711fba0f957",
    "100644"
   ],
   "tests/wifi_worker_wake_host.cpp.in": [
@@ -4270,7 +4306,7 @@
    "100644"
   ],
   "tools/_lib/wifi/ath11k.py": [
-   "76443e5e723de8e296b80899351d7a83146d9c3fdbe237143dcecb907614b7d7",
+   "ed35dfcece7dc47875e792d132ced7839d76c2265feab21085f9ace2910d0d8c",
    "100644"
   ],
   "tools/_lib/wifi/backup.py": [
@@ -4278,7 +4314,7 @@
    "100644"
   ],
   "tools/_lib/wifi/port.py": [
-   "5878d612582bf8a9ce03a295b02c2f62bc7023df0855ab0c1ed61e43b7f7abee",
+   "e5ddbc98f4f28a35afa743547b35077b60762a2fb70a8ae01f721e467d1f33e1",
    "100644"
   ],
   "tools/_lib/wifi/services.py": [

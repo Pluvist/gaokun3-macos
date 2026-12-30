@@ -359,6 +359,27 @@ extern "C" void replace_expired() {
   request_scan(true);
   assert(old && gAirTicket!=old && gScanning==kScanAir);
 }
+static uint64_t superseded_ticket;
+extern "C" void repeat_superseded() {
+  assert(superseded_ticket && superseded_ticket!=gAirTicket);
+  finish_scan(false,superseded_ticket);
+  assert(gScanning==kScanAir && completions==1 && !changes);
+}
+extern "C" void replace_published(void (*complete)()) {
+  nw_wifi_events ev{};
+  ev.scan_done=[]() {
+    const auto old=nw_wifi_scan_completion_v1();
+    assert(old && gAirTicket==old && scan_generation()==2 && completions==1);
+    superseded_ticket=old;
+    request_scan(true);
+    assert(gAirTicket!=old && gScanning==kScanAir);
+    on_scan_done();
+    assert(gScanning==kScanAir && completions==1 && !changes);
+  };
+  nw_wifi_set_events(&ev);
+  complete();
+  ev.scan_done=on_scan_done; nw_wifi_set_events(&ev);
+}
 extern "C" void delay_expiry_done(void (*complete)(),int scenario) {
   static uint64_t ticket;
   const auto old=gAirTicket;

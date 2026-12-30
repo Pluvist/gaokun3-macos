@@ -137,7 +137,7 @@ def main():
                 "menu.cpp", *objects, "-o", "cold.exe")
 
         build(menu)
-        for scenario in range(39):
+        for scenario in range(43):
             run(tmp / "cold.exe", str(scenario))
 
         native = tests.parents[1] / "board/gaokun3/native"
@@ -266,6 +266,14 @@ def main():
         expect_failure(15, 53, "hidden cache: 33 air scans after 32 reopens")
         build(menu, harness.replace(cpp, "if (notify && changed) {", "if (notify) {"))
         expect_failure(15, 54, "hidden cache: timeout delayed retry")
+
+        # A superseded success can precede or follow the next request.
+        missed = "superseded hidden snapshot: no retry 20000 ms after last success"
+        build(menu, harness.replace(cpp, "gSupersededMs && gen == gSupersededGen ?", "false ?"))
+        expect_failure(39, 89, missed)
+        expect_failure(40, 89, missed)
+        build(menu, harness.replace(cpp, "(!gSupersededMs || observed != gSupersededGen)", "true"))
+        expect_failure(40, 89, missed)
 
         # Distinguish missing the first refresh from looping after its success.
         build(harness.replace(menu, "if (sheng_wifi_held_stale(b.age_ms)) continue;", ""))

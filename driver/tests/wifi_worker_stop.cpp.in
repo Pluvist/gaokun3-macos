@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// One real run loop, a virtual deadline and a single XNU wait slot.
+enum Event { Quiet, Irq, Stop, IrqStop, StopIrq, DuringStop, LinkDown, Control };
+struct Replay {
+    Phase phase;
+    Event event;
+    bool injected, registered, reject, cycles;
+    unsigned ms, steps, elapsed, wakes, hits, waits, applies, requests, vectors, blocks;
+} r;
+constexpr unsigned edges = 12 * (Parked + 1);
+
+// Single producer, no scan or association in progress. Use the adapted radio
+// request, its actual wake bridge and the worker's successful revision commit.
+struct { bool pending, enabled; unsigned revision; } radio;
+bool boundary_lock, join_waiting, scan_waiting;
+unsigned ui, epoch;
+constexpr unsigned NW_STA_OFF = 99;
+void lx_shared_spin_lock(bool *lock) { assert(!*lock); *lock = true; }
+void lx_shared_spin_unlock(bool *lock) { assert(*lock); *lock = false; }
+void memzero_explicit(void *p, size_t n) { memset(p, 0, n); }
+void scan_cancel() { assert(false); }
+void clear_connection(unsigned state) {
+    assert(boundary_lock && state == (radio.enabled ? NW_STA_IDLE : NW_STA_OFF));
+}
+@POWER@
+int nw_cfg80211_set_power(bool on) {
+    assert(!boundary_lock && r.cycles && radio.pending && radio.revision == r.applies + 1);
+    assert(on == bool(r.applies % 2));
+    ++r.applies;
+    return 0;
+}
+
+void fire(uint32_t bits) {
+    assert(installed);
+    fakeDbi[kMsiStatus0 / 4] = bits;
+    installed(nullptr);
+    fakeDbi[kMsiStatus0 / 4] = 0;
+}
+void stopWindow() {
+    assert(stopping());
+    if (r.event == DuringStop) fire(4);
+}
+void inject(Phase at) {
+    if ((r.cycles ? r.steps < 2 || r.requests == edges : r.steps != 2) || at != r.phase || r.injected) return;
+    r.injected = true;
+    if (at == Registered || at == Armed || at == PreBlock || at == Parked)
+        assert(r.registered != r.reject);
+    if (at >= Armed) assert(gMsiWake == kMsiWaitArmed);
+    if (r.cycles) {
+        assert(!radio.pending && !boundary_lock);
+        const bool gPower = r.requests % 2;
+        const unsigned order = (r.requests / (Parked + 1)) % 3;
+        auto burst = [] { fire(0x80000000u); fire(0x80000000u); ++r.vectors; };
+        if (order == 1) burst();
+        @PUBLISH@
+        if (order == 2) burst();
+        ++r.requests;
+        assert(radio.pending && radio.revision == r.requests && epoch == r.requests && !join_waiting);
+        return;
+    }
+    switch (r.event) {
+    case Quiet: break;
+    case Irq: fire(0x80000000u); fire(0x80000000u); break;
+    case Stop: case DuringStop: gaokun_wifi_stop(); break;
+    case IrqStop: fire(4); gaokun_wifi_stop(); break;
+    case StopIrq: gaokun_wifi_stop(); fire(4); break;
+    case LinkDown: physical = false; gaokun_wifi_stop(); fire(4); break;
+    case Control: sheng_wifi_wake(); break;
+    }
+}
+void thread_wakeup(event_t key) {
+    assert(key == &gMsiWake);
+    ++r.wakes;
+    r.registered = false;
+}
+int assert_wait_timeout(event_t key, int kind, unsigned ms, int scale) {
+    assert(key == &gMsiWake && kind == THREAD_UNINT && scale == NSEC_PER_MSEC);
+    assert(!r.registered && ms && (r.cycles || r.waits == 0));
+    ++r.waits;
+    inject(PreRegister);
+    r.ms = ms;
+    r.registered = !r.reject;
+    inject(Registered);
+    return r.reject ? THREAD_AWAKENED : THREAD_WAITING;
+}
+void clear_wait(int thread, int result) {
+    assert(thread == current_thread() && result == THREAD_AWAKENED);
+    r.registered = false;
+}
+void thread_block(int continuation) {
+    assert(continuation == THREAD_CONTINUE_NULL);
+    ++r.blocks;
+    inject(PreBlock);
+    if (r.registered) inject(Parked);
+    if (r.registered) {
+        r.elapsed += r.ms;
+        sim.now += r.ms;
+        r.registered = false;
+    }
+}
+void nw_wifi_control_poll() {}
+void nw_mainline_run() {
+@APPLY@
+}
+void nw_mainline_poll() {}
+int nw_mainline_pending() { return 0; }
+int nw_wifi_control_pending() { return 0; }
+@MODULE@
+int handler(int irq, void *) {
+    assert(irq == int(base + 31));
+    ++r.hits;
+    return 1;
+}
+void prime() {
+    if (mode == Live || mode == Storm) {
+        fire(1);
+        if (mode == Storm) {
+            gMsi.empty = gaokun_wifi_msi::kEmptyStormLimit;
+            fire(0);
+            assert(masks == 1);
+        }
+        msiWait(1);
+    }
+    assert(!gMsiWake && gMsi.live() == (mode == Live));
+}
+bool afterStep(int busy) {
+    ++r.steps;
+    assert(!busy && r.steps <= (r.cycles ? edges + 3 : 3));
+    if (r.steps == 1) {
+        // Finish the start-up report. Test a normal idle pass with no stale signal.
+        sheng_wifi_wake();
+    } else if (r.cycles) {
+        assert(!boundary_lock && !radio.pending && r.applies == r.requests);
+        assert(!gMsi.hasPending() && r.hits == r.vectors && !gMsiWake);
+        if (r.steps == 2) {
+            assert(!lx_request_irq(base + 31, handler, nullptr, 0, "dp", &r));
+            r.wakes = 0;
+        }
+        if (r.steps == edges + 3) {
+            assert(r.elapsed == 50 && r.requests == edges && gMsi.snapshot().fallbackPolls == 1);
+            gaokun_wifi_stop();
+            return true;
+        }
+        assert(!r.elapsed && r.requests == r.steps - 2);
+        if (r.requests == edges) {
+            lx_free_irq(base + 31, &r); // a quiet 50 ms fallback must follow
+        } else {
+            r.phase = Phase(r.requests % (Parked + 1));
+            r.injected = false;
+            inject(Idle);
+        }
+    } else if (r.steps == 2) {
+        assert(!gMsiWake && !r.waits && !gMsi.hasPending());
+        if (r.event == Irq) assert(!lx_request_irq(base + 31, handler, nullptr, 0, "dp", &r));
+        r.wakes = 0;
+        inject(Idle);
+    } else {
+        assert(r.injected && !stopping());
+        if (r.event == Irq) {
+            assert(r.hits == 1 && !gMsi.hasPending());
+            lx_free_irq(base + 31, &r);
+        }
+        gaokun_wifi_stop();
+        return true;
+    }
+    return false;
+}
+void run() {
+@RUN@
+}
+} // namespace
+
+void fresh(unsigned index) {
+    r = {};
+    epoch = 0;
+    radio = {};
+    radio.enabled = true;
+    gMsi = {};
+    @RESET@
+    gMsiWake = gWifiStopping = masks = 0;
+    physical = true;
+    installed = nullptr;
+    gMsiDbi.va = fakeDbi;
+    fakeDbi[kMsiEnable0 / 4] = 0;
+    nw_board = &board;
+    nw_wifi_stats.stage = 4;
+    sim.now = 100 + 100 * index;
+}
+int main(int argc, char **) {
+    (void)&lx_disable_irq; (void)&lx_enable_irq;
+    constexpr const char *modes[] = {"live", "cold", "disabled", "failed", "storm"};
+    constexpr const char *events[] = {"quiet","irq","stop","irq-stop","stop-irq","inside-stop","link-down","control"};
+    unsigned misses = 0, total = 0;
+    for (int m = Live; m <= Storm; ++m) {
+        mode = Mode(m);
+        unsigned failed = 0, cases = 0;
+        for (int e = Quiet; e <= Control; ++e) {
+            if ((mode == Disabled || mode == Failed || mode == Storm) && e != Stop && e != Quiet && e != Control)
+                continue;
+            for (int p = Idle; p <= Parked; ++p) {
+                if (p == InsideReady && mode != Live) continue;
+                for (int reject = 0; reject <= int(p == Registered && e != Quiet); ++reject) {
+                    fresh(total++);
+                    r.phase = Phase(p);
+                    r.event = Event(e);
+                    r.reject = reject;
+                    run();
+                    ++cases;
+                    assert(r.injected && !r.registered && stopping());
+                    assert(r.steps == (e == Quiet || e == Irq || e == Control ? 3u : 2u));
+                    assert(gMsi.snapshot().state == gaokun_wifi_msi::Quiesced);
+                    assert(masks == unsigned(mode != Disabled && mode != Failed));
+                    assert(fakeDbi[kMsiEnable0 / 4] == (physical ? 0 : 0xffffffffu));
+                    // Repeat the terminal notification after the loop has exited.
+                    const unsigned prior = r.wakes;
+                    gaokun_wifi_stop();
+                    assert(r.wakes == prior && masks == unsigned(mode != Disabled && mode != Failed));
+                    if (e == Stop && prior > 1) {
+                        std::printf("duplicate stop wake mode=%s phase=%d\n", modes[m], p);
+                        ++failed;
+                    }
+                    if (e == Stop && p == Parked)
+                        std::printf("parked stop mode=%s wakes_including_exit=%u\n", modes[m], prior);
+                    if (e == StopIrq || e == DuringStop || e == LinkDown) assert(!gMsi.hasPending());
+                    if (e == Quiet) assert(r.elapsed == (mode == Live ? 50u : 1u));
+                    else if (r.elapsed) {
+                        ++failed;
+                        std::printf("miss mode=%s event=%s phase=%d lag=%ums\n", modes[m], events[e], p, r.elapsed);
+                    }
+                }
+            }
+        }
+        misses += failed;
+        std::printf("mode=%s cases=%u misses=%u\n", modes[m], cases, failed);
+    }
+    std::printf("total=%u misses=%u\n", total, misses);
+    if (argc == 2) return misses ? 3 : 0; // targeted negative control
+    mode = Live;
+    fresh(total);
+    r.cycles = true;
+    run();
+    assert(!r.registered && stopping() && masks == 1 && radio.enabled);
+    std::printf("cycles=%u applies=%u vectors=%u handlers=%u steps=%u waits=%u blocks=%u "
+                "quiet_ms=%u\n", edges / 2, r.applies, r.vectors, r.hits, r.steps, r.waits, r.blocks, r.elapsed);
+    return misses ? 3 : 0;
+}

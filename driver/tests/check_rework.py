@@ -58,7 +58,8 @@ def bluetooth_bridge(work, common, objects, private, fixture):
     sp.run(["clang++", "-std=c++17", *common, "-fno-rtti", "-fno-exceptions",
             "-DGK3_BT_TTY=1", "-I", private,
             fixture / "bridge_host.cpp", obj, *objects, "-o", exe], check=True)
-    for case in ("drained", "unread", "rx-handoff"):
+    for case in ("drained", "unread", "rx-handoff", "wrap", "clock-back", "repeated",
+                 "short-pair", "two-idles", "silent"):
         sp.run([exe, case], check=True, timeout=15)
         print("PASS bt_bridge", case, flush=True)
 
@@ -77,11 +78,15 @@ def bluetooth(work):
         objects.append(obj)
     for name in ("gaokun_bt_uart", "gaokun_bt_core", "gaokun_bt_power",
                  "gaokun_bt_rate", "gaokun_bt_resident", "gaokun_bt_saturation",
-                 "gaokun_bt_idle", "gaokun_bt_audio_idle"):
+                 "gaokun_bt_idle", "gaokun_bt_audio_idle", "gaokun_bt_ibs_wake"):
         sp.run(["clang++", "-std=c++17", *common, ROOT / "tests" / (name + ".cpp"),
                 *objects, "-o", work / name], check=True)
         sp.run([work / name], check=True)
         print('PASS', name, flush=True)
+    sp.run(["clang", "-std=gnu11", *common, ROOT / "tests/gaokun_bt_h4_rx.c",
+            *objects, "-o", work / "gaokun_bt_h4_rx"], check=True)
+    sp.run([work / "gaokun_bt_h4_rx"], check=True)
+    print("PASS gaokun_bt_h4_rx", flush=True)
     sp.run(["clang", "-std=gnu11", *flags, ROOT / "tests/bt_standby/test.c",
             "-o", work / "bt_standby"], check=True)
     sp.run([work / "bt_standby"], check=True)
@@ -237,7 +242,8 @@ def hosts(work):
                  "gaokun_ipcc_host", "gaokun_slpi_codec_host", "gaokun_slpi_als_host", "gaokun_touch_irq_host",
                  "audio_tune_host", "bt_hci_wire_host", "bt_hci_host", "qca_uart_host", "usb_tune_host",
                  "rbt_uart_host", "rbt_recovery_host", "rbt_ibs_host", "kbtlink_host", "lhci_host",
-                 "wifi_worker_idle_host", "touch_deadline_host", "touch_idle_deadline_host",
+                 "wifi_worker_idle_host", "wifi_installed_fw_host", "touch_window_host",
+                 "touch_deadline_host", "touch_idle_deadline_host",
                  "pen_probe_host", "pen_input_host", "panel_tune_host", "nvme_tune_host",
                  "gaokun_interaction_host", "ecocpu_host", "ecopanel_host", "eradio_worker_host",
                  "tcad_host", "tdrag_host", "tdrag_taps", "tpair_host", "tpad_motion_host", "tprec_filter_host", "tspi_fifo_host",

@@ -105,6 +105,12 @@ def adapt_control(source):
          "  request->req.n_ssids = ssid_bytes / 33;",
          "  request->req.n_ssids = ssid_bytes / 33;\n"
          "  request->req.ssids = request->req.n_ssids ? (void *)((u8 *)request + ssid_offset) : NULL;")
+    # A frequency within the menu API's range may be absent from this wiphy.
+    # Keep the other channels. The existing flag and empty-list checks still apply.
+    edit("    struct ieee80211_channel *channel = ieee80211_get_channel(wiphy, get_unaligned_le32(freqs + i * 4));",
+         """    u32 mhz = get_unaligned_le32(freqs + i * 4);
+    struct ieee80211_channel *channel = ieee80211_get_channel(wiphy, mhz);
+    if (!channel && mhz >= 2400 && mhz <= 7125) continue;""")
     edit("if (freq_bytes) continue;", "if (freq_bytes || band == NL80211_BAND_6GHZ) continue;")
     edit("request->req.scan_start = jiffies;", "(void)lx_now_ms();\n  request->req.scan_start = jiffies;")
     # SCAN_DONE has no per-request id. Do not publish a replacement while

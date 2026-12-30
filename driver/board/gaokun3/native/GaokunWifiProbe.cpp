@@ -280,6 +280,13 @@ bool tryLoadFwMac27Efi(const char *fileName, uint32_t minBytes, uint32_t maxByte
         *outFail="esp-not-ready";
         return false;
     }
+    // Internal dual boot publishes the dedicated MAC27EFI slot after GPT
+    // validation. Never broaden the USB-store or write-enabled profiles.
+    unsigned nvme = 0, espRw = 1, mode = 0, usb = 0;
+    const bool installed = PE_parse_boot_argn("gaokun-nvme", &nvme, sizeof(nvme)) && nvme == 9 &&
+        PE_parse_boot_argn("gaokun-esp-rw", &espRw, sizeof(espRw)) && espRw == 0 &&
+        PE_parse_boot_argn("gaokun-wifi", &mode, sizeof(mode)) && mode == 5 &&
+        (!PE_parse_boot_argn("gaokun-usb-store", &usb, sizeof(usb)) || usb == 0);
     char kDevPaths[2][32];
     snprintf(kDevPaths[0], sizeof(kDevPaths[0]), "/dev/rdisk0s%u", slot);
     snprintf(kDevPaths[1], sizeof(kDevPaths[1]), "/dev/disk0s%u", slot);
@@ -322,7 +329,7 @@ bool tryLoadFwMac27Efi(const char *fileName, uint32_t minBytes, uint32_t maxByte
         };
         uint32_t loadedBytes = 0U;
         const int fRc = FW::readFile(*ws, readFn, allocFn, "WIFI_FW", fileName,
-                                     minBytes, maxBytes, loadedBytes, true);
+                                     minBytes, maxBytes, loadedBytes, true, installed);
         vnode_close(diskVp, FREAD, ctx);
         if (fRc == FW::Ok && dmaMem && dmaBase) {
             IOFreeData(ws, sizeof(FW::Workspace));

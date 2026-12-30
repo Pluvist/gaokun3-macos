@@ -51,7 +51,7 @@ static void thread_terminate(thread_t t){assert(t==&btPower);}
 #include "bridge.inc"
 
 static Bus bus;
-enum Scenario {Drained,Unread,RxHandoff};
+enum Scenario {Drained,Unread,RxHandoff,Wrap,ClockBack,Repeated,ShortPair,TwoIdles,Silent};
 static Scenario scenario;
 static std::vector<uint8_t> command{1,3,12,0},reply{4,14,4,1,3,12,0};
 
@@ -112,7 +112,125 @@ static void pollClient(unsigned delay) {
         if(ms==6)assert(qbt_transport_quiesce());
     }
 }
+// The original Bus collects a single transaction. Keep a separate trace
+// across transfers, including multiple control writes within one poll.
+struct WireBus : Bus {
+    std::vector<uint8_t> wire;
+    unsigned polls=0;
+    uint32_t read(unsigned off) {
+        if(off==kRxFifoStatus)++polls;
+        return Bus::read(off);
+    }
+    void write(unsigned off,uint32_t value) {
+        if(off==kMCmd0)tx.clear();
+        const size_t before=tx.size();
+        Bus::write(off,value);
+        if(off==kTxFifo0)wire.insert(wire.end(),tx.begin()+before,tx.end());
+    }
+};
+
+struct WakeReplay {
+    using Bytes=std::vector<uint8_t>;
+    static inline WakeReplay *current;
+    static constexpr unsigned start=2050;
+    WireBus uart;
+    Bytes seed{3,1,0,1,0x50},first{3,1,0,1,0xa1},second{3,1,0,1,0xb2},want;
+    unsigned elapsed=0,quietPolls=0,echoes=0;
+    uint64_t origin=0;
+    void submit(Bytes &frame) {
+        bridge_write(frame.data(),unsigned(frame.size()));
+        assert(ttyLink.pending()==frame.size());
+    }
+    void expect(const Bytes &frame) {
+        want.insert(want.end(),frame.begin(),frame.end());
+    }
+    void echo(const Bytes &frame) {
+        Bytes got(frame.size()+1);
+        assert(bridge_read(got.data(),unsigned(got.size()))==frame.size());
+        got.pop_back();
+        assert(got==frame && !bridge_read(got.data(),1));
+        ++echoes;
+    }
+    void poll(unsigned delay) {
+        ++elapsed;
+        assert(delay==1 && btPower.get()==BtPower::Ready && elapsed<=start+4100);
+        ms=origin+elapsed;
+        if(scenario==ClockBack)ms=uint32_t(ms); // invalid truncated clock must fail closed
+        if(elapsed==1){bridge_open();submit(seed);expect(seed);}
+        if(elapsed<start)return;
+        const unsigned t=elapsed-start;
+        if(!t)want.push_back(kIbsSleepInd);
+        if(uart.wire!=want || !uart.rx.empty() || ttyLink.pending())
+            std::fprintf(stderr,"t=%u wire=%zu want=%zu RX=%zu TTY=%u\n",
+                         t,uart.wire.size(),want.size(),uart.rx.size(),ttyLink.pending());
+        assert(uart.wire==want && uart.rx.empty() && !ttyLink.pending());
+        if(!t){submit(first);want.push_back(kIbsWakeInd);}
+        if(scenario==ClockBack)return;
+        if(scenario==Silent) {
+            if(t==1)quietPolls=uart.polls;
+            if(t==100)assert(uart.polls-quietPolls==99);
+            if(t && t%100==0 && t<1000)want.push_back(kIbsWakeInd);
+            return;
+        }
+        if(scenario==Repeated && (t==1 || t==50 || t==100)) {
+            const unsigned count=t==1?17:t==50?33:65;
+            uart.rx.assign(count,kIbsWakeInd);
+            want.insert(want.end(),count,kIbsWakeAck);
+        }
+        const unsigned at=scenario==Wrap?101:scenario==Repeated?100:2;
+        if(scenario==Wrap && t==50)assert(ms==(1ULL<<32));
+        if(t==100 && at>100)want.push_back(kIbsWakeInd);
+        if(t==at) {
+            uart.rx.insert(uart.rx.end(),{kIbsWakeAck,kIbsWakeAck});
+            uart.rx.insert(uart.rx.end(),first.begin(),first.end());
+            expect(first);
+        }
+        if(t==at+1)echo(first);
+        if(scenario==TwoIdles && t==at+2000)want.push_back(kIbsSleepInd);
+        if(scenario==TwoIdles && t==2050){submit(second);want.push_back(kIbsWakeInd);}
+        const unsigned last=scenario==TwoIdles?2052:scenario==ShortPair?4:at;
+        if(last!=at && t==last) {
+            if(scenario==ShortPair)submit(second);
+            else uart.rx.push_back(kIbsWakeAck);
+            uart.rx.insert(uart.rx.end(),second.begin(),second.end());
+            expect(second);
+        }
+        if(last!=at && t==last+1)echo(second);
+        if(t==last+2000)want.push_back(kIbsSleepInd);
+        if(t==last+2002) {
+            bridge_close();
+            assert(ttyLink.drained(1) && qbt_transport_quiesce());
+        }
+    }
+    bool run() {
+        current=this;
+        if(scenario==Wrap || scenario==ClockBack)origin=(1ULL<<32)-start-50;
+        ms=origin;
+        uart.hz=kOperBaudRate*kUartOversample;
+        GeniUart2Transport<WireBus> port(uart);
+        assert(!port.initFifo(kOperBaudRate,false));
+        const auto result=holdPower(btPower,port,LocalInfo{},[](unsigned n){current->poll(n);});
+        const bool ok=scenario!=Silent && scenario!=ClockBack;
+        assert(!strcmp(result,ok?"power-ok":scenario==Silent?"core-tx":"core-clock"));
+        assert(uart.wire==want && uart.rx.empty() && btPower.metrics.events==5*echoes);
+        if(ok) {
+            const unsigned waves=scenario==TwoIdles?2:1;
+            assert(echoes==(scenario==ShortPair?2:waves));
+            assert(btPower.metrics.wake==waves && btPower.metrics.sleep==waves+1);
+            assert(btPower.metrics.ack==(scenario==Repeated?115u:0u));
+        } else {
+            assert(!echoes && elapsed==start+(scenario==Silent?1000:50));
+            bridge_close();
+        }
+        assert(port.stopFifo());
+        std::printf("result=%s pauses=%u tx=%zu echoes=%u peer_acks=%u\n",
+                    result,elapsed,uart.wire.size(),echoes,btPower.metrics.ack);
+        return ok;
+    }
+};
+
 static bool runBtResident() {
+    if(scenario>=Wrap)return WakeReplay{}.run();
     // Start at the same handoff as testFifo after its linkReady check.
     bus.hz=kOperBaudRate*kUartOversample;
     GeniUart2Transport<Bus> port(bus);
@@ -126,18 +244,26 @@ int main(int argc,char **argv) {
     assert(argc==2);
     if(!strcmp(argv[1],"unread"))scenario=Unread;
     else if(!strcmp(argv[1],"rx-handoff"))scenario=RxHandoff;
+    else if(!strcmp(argv[1],"wrap"))scenario=Wrap;
+    else if(!strcmp(argv[1],"clock-back"))scenario=ClockBack;
+    else if(!strcmp(argv[1],"repeated"))scenario=Repeated;
+    else if(!strcmp(argv[1],"short-pair"))scenario=ShortPair;
+    else if(!strcmp(argv[1],"two-idles"))scenario=TwoIdles;
+    else if(!strcmp(argv[1],"silent"))scenario=Silent;
     else assert(!strcmp(argv[1],"drained"));
+    const bool ok=scenario==Drained || (scenario>=Wrap && scenario!=Silent && scenario!=ClockBack);
     bridge_setup();
     publishBtResident();
     assert(btPower.claim() && btPower.arm());
     bridge_power([](const char *name){
         assert(!strcmp(name,"btpower") && worker);
         worker(&btPower,0);
-    },scenario==Drained);
-    assert(btPower.get()==(scenario==Drained?BtPower::Off:BtPower::Failed));
+    },ok);
+    assert(btPower.get()==(ok?BtPower::Off:BtPower::Failed));
+    assert(!ttyLink.active() && !ttyLink.pending());
+    if(scenario>=Wrap)return 0;
     const unsigned sessions=scenario==Drained?2:1;
     assert(ms==3*sessions && btPower.metrics.sessions==sessions);
     assert(btPower.metrics.queries==sessions);
     assert(btPower.metrics.events==(scenario==RxHandoff?0:sessions*reply.size()));
-    assert(!ttyLink.active() && !ttyLink.pending());
 }

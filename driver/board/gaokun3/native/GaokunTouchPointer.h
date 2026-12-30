@@ -20,6 +20,7 @@ class TouchPointer {
     pianotouch::Gesture gesture{};
     pianotouch::PointerDelivery delivery{};
     int w = 2560, h = 1600;
+    int dragSlop = 32;
     enum class Motion : uint8_t { still, fine, drag };
     Motion motion=Motion::still;
     bool direct=false, pairCanTap=false;
@@ -71,13 +72,17 @@ class TouchPointer {
     }
 
 public:
-    void configure(bool landscape) {
+    void configure(bool landscape, bool desktopDrag=false) {
         w = landscape ? 2560 : 1600;
         h = landscape ? 1600 : 2560;
         // A short I2C tap can have only one contact report and one lift.
         gesture.cfg.minFrames = 1;
         gesture.cfg.slopPx = 32;
         gesture.cfg.doubleTapPx = 28;
+        // The desktop mouse path has already passed the Himax anchor.
+        // Avoid a second 32 px dead zone at the title bar. Leave two-finger
+        // tap and scroll thresholds independent of this single-tip threshold.
+        dragSlop = desktopDrag ? 6 : gesture.cfg.slopPx;
     }
 
     template<class Send>
@@ -197,8 +202,12 @@ public:
                 direct=false;
                 return;
             }
-            // Fine motion follows the finger, but only crossing the full
-            // slop locks the drag against a second finger, even on reversal.
+            // Evaluate the original owner's motion on *this* sample. A peer
+            // arriving exactly on the threshold crossing must not generate
+            // a spurious button-up during a desktop window drag.
+            if (dragSlop < gesture.cfg.slopPx && motion!=Motion::drag &&
+                detail::dist2(contacts[at].x,contacts[at].y,landX,landY)>detail::sq(dragSlop))
+                motion=Motion::drag;
             if (n>=2 && motion!=Motion::drag) {
                 post(0,px,py);
                 GaokunTouchStats::bump(gTouch.two);
@@ -211,7 +220,7 @@ public:
                     dragPeers |= 1u<<contacts[1-at].id;
                 const int x=contacts[at].x,y=contacts[at].y;
                 if (motion!=Motion::drag &&
-                    detail::dist2(x,y,landX,landY)>detail::sq(gesture.cfg.slopPx))
+                    detail::dist2(x,y,landX,landY)>detail::sq(dragSlop))
                     motion=Motion::drag;
                 else if (motion==Motion::still && fineDrag(x,y,ms))
                     motion=Motion::fine;

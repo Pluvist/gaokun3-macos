@@ -306,13 +306,46 @@ int findEntry(const Bpb &bpb, Workspace &ws, ReadFn &&readBytes,
     return ErrChain;
 }
 
+// The dual-boot installer used mkfs.fat -F 32 -s 8 -n MAC27EFI without
+// -i. Its serial varies per installation. Accept that second format only
+// on the already identified internal GPT slot, for read-only firmware.
+// In particular this must never change the boot journal's write policy.
+template <typename ReadFn>
+bool installedVolume(Workspace &ws, ReadFn &readBytes, Bpb &bpb) {
+    const auto *sec = ws.clusBuf;
+    constexpr uint32_t sectors = 2U * 1024U * 1024U;
+    if (!parseBpb(sec, bpb, false) ||
+        memcmp(sec + 71, kMac27EfiLabel, sizeof(kMac27EfiLabel)) ||
+        sec[66] != 0x29U || bpb.totalSec != sectors || bpb.secPerClus != 8U ||
+        bpb.reservedSec != 32U || bpb.rootClus != 2U || rd32(sec + 40) ||
+        bpb.fatSizeSec < 2044U || bpb.fatSizeSec > 2056U ||
+        bpb.fatSizeSec * 128U < 2U + (sectors - bpb.dataStartLba) / 8U)
+        return false;
+    // install.py writes this only after the system and EFI readback.
+    // It is a format marker. WifiBlob still checks the pinned byte size
+    // and SHA-256 of every firmware image before any device use.
+    DirEntry ready{};
+    if (findEntry(bpb, ws, readBytes, bpb.rootClus, "GK3READY.TXT", false, ready) != Ok ||
+        ready.size != 65U || ready.firstCluster < 3U || ready.firstCluster > bpb.maxCluster)
+        return false;
+    uint32_t tail = 0;
+    if (nextCluster(bpb, ws, readBytes, ready.firstCluster, tail) != Ok || !isEofCluster(tail) ||
+        !readBytes(clusterByteOffset(bpb, ready.firstCluster), ws.clusBuf, bpb.clusBytes))
+        return false;
+    for (unsigned i = 0; i < 64U; ++i) {
+        const uint8_t c = ws.clusBuf[i];
+        if (!(('0' <= c && c <= '9') || ('a' <= c && c <= 'f'))) return false;
+    }
+    return ws.clusBuf[64] == '\n';
+}
+
 // Read /<dirName>/<fileName> from MAC27EFI into a buffer supplied by allocFn(uint32_t size).
 // allocFn(uint32_t fileBytes) -> uint8_t * (must hold at least fileBytes, nullptr on failure).
 template <typename ReadFn, typename AllocFn>
 int readFile(Workspace &ws, ReadFn &&readBytes, AllocFn &&allocFn,
              const char *dirName, const char *fileName,
              uint32_t minBytes, uint32_t maxBytes,
-             uint32_t &outSize, bool requireMac27Efi = true) {
+             uint32_t &outSize, bool requireMac27Efi = true, bool allowInstalled = false) {
     outSize = 0U;
     ws.fatCacheValid = false;
     ws.fatCacheOff = 0ULL;
@@ -325,7 +358,13 @@ int readFile(Workspace &ws, ReadFn &&readBytes, AllocFn &&allocFn,
     // devices are always satisfied; only sector 0 is inspected.
     if (!readBytes(0ULL, ws.clusBuf, kFatCacheBytes)) return ErrIo;
     Bpb bpb{};
-    if (!parseBpb(ws.clusBuf, bpb, requireMac27Efi)) return ErrBpb;
+    if (!parseBpb(ws.clusBuf, bpb, requireMac27Efi)) {
+        if (!allowInstalled || !requireMac27Efi || !asciiEqCase(dirName, "WIFI_FW") ||
+            !(asciiEqCase(fileName, "amss.bin") || asciiEqCase(fileName, "board-2.bin") ||
+              asciiEqCase(fileName, "m3.bin")) ||
+            !minBytes || minBytes != maxBytes || !installedVolume(ws, readBytes, bpb))
+            return ErrBpb;
+    }
 
     DirEntry dirEnt{};
     int rc = findEntry(bpb, ws, readBytes, bpb.rootClus, dirName, true, dirEnt);

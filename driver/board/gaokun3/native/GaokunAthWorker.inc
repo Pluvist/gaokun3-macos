@@ -20,9 +20,18 @@ constexpr uint64_t kWifiDbi = 0x30000000ULL;
 constexpr uint32_t kMsiAddrLo = 0x820, kMsiAddrHi = 0x824, kMsiEnable0 = 0x828, kMsiMask0 = 0x82c, kMsiStatus0 = 0x830, kMsiSpi = 141;
 struct MsiWindow { IOMemoryMap *map; volatile uint32_t *va; };
 MsiWindow gMsiDbi;
-gaokun_wifi_msi::Controller gMsi;
+// The terminal notification belongs to this receiver, including polling mode.
+struct WorkerMsi : gaokun_wifi_msi::Controller {
+    uint32_t stopNotified = 0;
+} gMsi;
+constexpr auto &gMsiStopNotified = gMsi.stopNotified;
 volatile uint32_t gMsiWake;
 
+// IRQ cleanup and the board stop may each reach the terminal wake first.
+// Only the winner signals. gMsiWake still carries the publication ordering.
+bool msiClaimStopWake() {
+    return !__atomic_exchange_n(&gMsiStopNotified, 1u, __ATOMIC_RELAXED);
+}
 bool cfgValid(uint32_t off, int size) {
     return (size == 1 || size == 2 || size == 4) && off < 4096 &&
         !(off & (unsigned(size)-1)) && gaokun_ath_healthy();
@@ -45,7 +54,14 @@ void msiMaskSpi() {
     if (armcpu_spi_mask) (void)armcpu_spi_mask(32 + kMsiSpi, true);
 }
 void msiQuiesce() {
-    gMsi.shutdown(gaokun_ath_irq_link, msiDisableDbi, msiMaskSpi, gaokun_wifi_wake_irq);
+    // Even a polling worker can be asleep after a failed attach or storm.
+    const bool active = gMsi.beginQuiesce();
+    const bool notify = gaokun_ath_stopping() ? msiClaimStopWake() : active;
+    if (active)
+        gMsi.cleanup(gaokun_ath_irq_link, msiDisableDbi, msiMaskSpi,
+                     [notify]() { if (notify) gaokun_wifi_wake_irq(); });
+    else if (notify)
+        gaokun_wifi_wake_irq();
 }
 void halt() {
     msiQuiesce();
@@ -53,6 +69,7 @@ void halt() {
     for (;;) IOSleep(10000);
 }
 void msiIrq(void *) {
+    const bool stopping = gaokun_ath_stopping();
     gMsi.handleIrq(
         []() { return gMsiDbi.va != nullptr && gaokun_ath_irq_link(); },
         []() {
@@ -66,12 +83,13 @@ void msiIrq(void *) {
         },
         []() { msiDisableDbi(); },
         []() { msiMaskSpi(); },
-        []() {
+        [stopping]() {
+            if (stopping && !msiClaimStopWake()) return;
             // In hard IRQ context only enter the scheduler for a parked
             // worker. A running worker sees the sticky signal before sleep.
             if (__atomic_exchange_n(&gMsiWake, 1u, __ATOMIC_ACQ_REL) == kMsiWaitArmed)
                 thread_wakeup(event_t(&gMsiWake));
-        }, gaokun_ath_stopping());
+        }, stopping);
 }
 int msiAttach() {
     if (!armcpu_spi_attach || !armcpu_spi_mask) return -78;

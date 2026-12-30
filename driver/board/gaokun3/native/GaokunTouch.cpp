@@ -207,6 +207,8 @@ class GaokunTouch : public IOHIDDevice {
         {"GaokunTouchFhopErrors",&GaokunTouchStats::fhopErrors},
         {"GaokunTouchIOErrors",&GaokunTouchStats::ioErrors},
         {"GaokunTouchHIDErrors",&GaokunTouchStats::hidErrors},
+        {"GaokunTouchReports",&GaokunTouchStats::reports},
+        {"GaokunTouchDrags",&GaokunTouchStats::drags},
         {"GaokunTouchPeak",&GaokunTouchStats::peak},
         {"GaokunTouchDown",&GaokunTouchStats::down},
         {"GaokunTouchUp",&GaokunTouchStats::up},
@@ -224,7 +226,8 @@ public:
 #if GK3_SPI && GK3_MAIN
     // One worker owns the bus. Expose counters for live SSH checks, never coordinates.
     bool routedTip() const {
-        return native && !digitizer.router.blocked && !digitizer.recovering &&
+        if(!native)return (last&1)!=0 && !pointer.waitingForLift();
+        return !digitizer.router.blocked && !digitizer.recovering &&
             !digitizer.delivery.retry && !pianotouch::nativeIdle(digitizer.router);
     }
     void reportSpi(bool periodic=false) {
@@ -307,14 +310,22 @@ public:
         return *out?kIOReturnSuccess:kIOReturnNoMemory;
     }
     bool start(IOService *provider) override {
-        pointer.configure(true);
+        bool desktopDrag=false;
+#if GK3_MAIN && GK3_SPI && GK3_NATIVE_TOUCH
+        desktopDrag=gaokun::bootarg::desktopDrag();
+#endif
+        pointer.configure(true,desktopDrag);
 #if GK3_NATIVE_TOUCH
         unsigned enabled=1;
 #if GK3_MAIN
         enabled=0;
         GK_BOOT_ARG("gaokun-digitizer",&enabled,sizeof(enabled));
 #endif
-        native=enabled==1 && gaokun::bindPanel(this);
+        // Keep wantSpi true in the worker. Only the HID descriptor and
+        // event route change, before IOHIDDevice publishes this service.
+        native=enabled==1 && !desktopDrag && gaokun::bindPanel(this);
+        setProperty("GaokunTouchPointer",native ? 0U : 1U,32);
+        setProperty("GaokunTouchRecovery",desktopDrag ? 1U : 0U,32);
         if(native) {
             setProperty("DisplayIntegrated",true);
             setProperty("DigitizerCollectionDispatch",true);
@@ -620,11 +631,12 @@ bool runSpi() {
     uint32_t lastFhopCmds=0U;
     uint32_t lastFhopAcks=0U;
     uint32_t lastIrqMode=GaokunTouchStats::get(gTouch.irqMode);
-    unsigned idleArg=1U;
+    const bool desktopDrag=gaokun::bootarg::desktopDrag();
+    unsigned idleArg=desktopDrag?0U:1U;
     PE_parse_boot_argn("gk-touch-idle",&idleArg,sizeof(idleArg));
     bool idleEnabled=(geni==1 && idleArg!=0U);
     GaokunTouchStats::set(gTouch.idleEnabled,unsigned(idleEnabled));
-    unsigned fhopArg=1U;
+    unsigned fhopArg=desktopDrag?0U:1U;
     PE_parse_boot_argn("gk-touch-fhop",&fhopArg,sizeof(fhopArg));
     const bool fhopEnabled=(geni==1 && fhopArg!=0U);
     GaokunTouchStats::set(gTouch.fhopEnabled,unsigned(fhopEnabled));

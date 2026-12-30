@@ -264,7 +264,8 @@ struct Spi {
         // configured by UEFI as GPIO inputs; never mutate them.
         const uint32_t pid0Ctl=at(102u,0), pid1Ctl=at(91u,0);
         auto pitch=gaokun::touch_opt::PanelPitchKind::Even;
-        if(!((pid0Ctl|pid1Ctl)&(out|mux))) {
+        // M9 used the landscape pixels without a second pitch correction.
+        if(!bootarg::desktopDrag() && !((pid0Ctl|pid1Ctl)&(out|mux))) {
             const uint32_t a=at(102u,1), b=at(91u,1);
             if(a!=~0u && b!=~0u)
                 pitch=gaokun::touch_opt::classifyPanelPitch(uint8_t(a&1u),uint8_t(b&1u));
@@ -336,7 +337,7 @@ struct Spi {
         syncTouchIrqStats();
     }
     void enableTouchIrq() {
-        unsigned irqArg = 1U;
+        unsigned irqArg = bootarg::desktopDrag() ? 0U : 1U;
         PE_parse_boot_argn("gk-touch-irq", &irqArg, sizeof(irqArg));
         if (irqArg == 0U) {
             GaokunTouchStats::set(gTouch.irqMode, touch_irq::kIrqModePolled);
@@ -939,7 +940,7 @@ bool openSpi() {
     bus.timedFilter=bus.singleScan && GK_BOOT_ARG("gaokun-touch-sync",&timed,sizeof(timed))
         && timed==1 && !(PE_parse_boot_argn("gaokun-touch-filter",&extra,sizeof(extra)) && extra==1);
     if(bus.singleScan) {
-        unsigned fast12M=1U;
+        unsigned fast12M=bootarg::desktopDrag()?0U:1U;
         PE_parse_boot_argn("gk-touch-12m",&fast12M,sizeof(fast12M));
         bool try12M=(fast12M!=0U);
         for(unsigned attempt=0U; attempt<2U; ++attempt) {

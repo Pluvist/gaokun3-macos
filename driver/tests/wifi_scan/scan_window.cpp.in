@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Run the generated kScanReqMultiple branch with the host copyin and Out buffer.
+#include "WifiScan.h"
+#include <cassert>
+#include <cerrno>
+#if defined(__APPLE__)
+#include <sys/types.h>
+#else
+using user_addr_t = uintptr_t;
+#endif
+@ABI@
+static int copyin(user_addr_t src, void *dst, size_t n) {
+  memcpy(dst, reinterpret_cast<const void *>(src), n);
+  return 0;
+}
+@COPY@
+extern "C" int parse_menu(const uint8_t *data, uint32_t size, uint32_t *list, uint32_t *count,
+                          uint8_t *target, uint32_t *length) {
+  enum { kScanReq=10, kScanReqMultiple=86 };
+  const int type=kScanReqMultiple;
+  apple80211req rq{};
+  rq.req_type=type; rq.req_len=size; rq.req_data=reinterpret_cast<uintptr_t>(data);
+  union Out { alignas(8) uint8_t raw[5120]; } out{};
+@PARSE@
+  assert(!scanType && ssidLength<=32 && frequencies<=64);
+  assert((ssid!=nullptr)==(ssidLength!=0));
+  if (ssidLength) memcpy(target,ssid,ssidLength);
+  if (frequencies) memcpy(list,mhz,frequencies*sizeof(*list));
+  *count=frequencies; *length=ssidLength;
+  return 0;
+}

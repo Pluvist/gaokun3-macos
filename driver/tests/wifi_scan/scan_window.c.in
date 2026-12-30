@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Use the real menu parser, worker, wire codec, frontend list extractor, sheng
+// driver and control scan. The radio table and scan completion are host fixtures.
+#include "WifiScan.h"
+struct item { u32 version, number, flags; };
+int parse_menu(const u8 *, u32, u32 *, u32 *, u8 *, u32 *);
+static u32 parse(const struct item *list, unsigned n, unsigned trim, u32 *mhz) {
+  u8 req[0x214 + 129 * 12] = {0};
+  u32 count, length;
+  u8 target[32];
+  assert(n<=129 && sizeof(*list)==12);
+  memcpy(req+0x210,&n,4);
+  memcpy(req+0x214,list,n*12);
+  assert(!parse_menu(req,0x214+n*12-trim,mhz,&count,target,&length) && length==0);
+  return count;
+}
+
+static int *manual_list(const struct nw_control_view *event) {
+  struct { int scan_req; int *manual_scan_freqs; } queue={MANUAL_SCAN_REQ,NULL}, *supplicant=&queue;
+  int result=0;
+@FREQUENCIES@
+  return queue.manual_scan_freqs;
+}
+
+static int submit_target(int *freqs, const u8 *ssid, unsigned length) {
+  struct sheng_driver driver={.capability.max_scan_ssids=1};
+  struct wpa_driver_scan_params params={.num_ssids=1,.freqs=freqs};
+  params.ssids[0].ssid_len=length;
+  if (length) memcpy(params.ssids[0].ssid,ssid,length);
+  return sheng_scan(&driver,&params);
+}
+
+static int submit(int *freqs) { return submit_target(freqs,NULL,0); }
+
+static int replay_target(const char *name, const u32 *mhz, unsigned n, const u32 *expected, unsigned kept,
+                         const u8 *ssid, unsigned length) {
+  u64 ticket=0, merged=0;
+  const unsigned prior=acks, sent=scans;
+  assert(!nw_wifi_scan_request_v1(&ticket,ssid,length,mhz,n) && ticket && ticket!=last_ack);
+  assert(nw_wifi_scan_request_v1(&merged,NULL,0,NULL,0)==1 && merged==ticket);
+  nw_mainline_run();
+  struct nw_control_view view;
+  assert(scans==sent+1 && !nw_control_decode(published,published_size,&view));
+  assert(view.header.operation==NW_CONTROL_SCAN_REQUEST);
+  size_t bytes;
+  const u8 *name_attr=nw_control_get(&view,NW_CONTROL_ATTR_SSID,&bytes);
+  assert(bytes==length && (!!name_attr)==(length!=0));
+  if (length) assert(!memcmp(name_attr,ssid,length));
+  const u8 *wire=nw_control_get(&view,NW_CONTROL_ATTR_SCAN_FREQUENCIES,&bytes);
+  assert(bytes==4*n && (!!wire)==(n!=0));
+  int *manual=manual_list(&view);
+  for (unsigned i=0;i<n;i++) {
+    assert(get_unaligned_le32(wire+i*4)==mhz[i]);
+    if (manual) assert((u32)manual[i]==mhz[i]);
+  }
+  if (manual) assert(!manual[n]);
+  // The pinned frontend has its own 32-entry guard. Observe its fallback,
+  // but allow an exact list on a future frontend that can carry more.
+  if (n && n<=32) assert(manual);
+  // Model the supplicant's command queue by forwarding the wire SSID to sheng.
+  int rc=submit_target(manual,name_attr,length);
+  printf("%s ticket=%llu wire=%u bytes=%zu manual=%u rc=%d channels=%u ssid=%u\n",name,
+         (unsigned long long)ticket,n,published_size,manual?n:0,rc,rd.scan_req?rd.scan_req->req.n_channels:0,length);
+  bool scoped=manual!=NULL;
+  free(manual);
+  if (rc) { assert(!rd.scan_req); return 1; }
+  assert(rd.scan_req && rd.scan_req->req.n_channels==(scoped?kept:34));
+  assert(rd.scan_req->req.n_ssids==1 && rd.scan_req->req.ssids[0].ssid_len==length);
+  if (length) assert(!memcmp(rd.scan_req->req.ssids[0].ssid,ssid,length));
+  for (unsigned i=0;i<rd.scan_req->req.n_channels;i++) {
+    struct ieee80211_channel *ch=rd.scan_req->req.channels[i];
+    assert(!ch->flags && ch->center_freq!=5955);
+    if (scoped) assert(ch->center_freq==expected[i]);
+    else assert(ch==channel+(i<12?i:i+2));
+  }
+  struct sk_buff *done=nl80211_build_scan_msg(&rd,&wd,false);
+  free(rd.scan_req); rd.scan_req=NULL;
+  nl80211_send_scan_msg(&rd,done);
+  assert(!scan_waiting && !ui.operation && acks==prior+1 && last_ack==ticket);
+  return 0;
+}
+
+static int replay(const char *name, const u32 *mhz, unsigned n, const u32 *expected, unsigned kept) {
+  const u8 ssid[32]={'s'};
+  return replay_target(name,mhz,n,expected,kept,ssid,sizeof ssid);
+}
+
+static void unique_limits(const struct item *distinct, const u32 *valid) {
+  struct item list[65];
+  memcpy(list,distinct,64*sizeof(*list));
+  list[64]=(struct item){1,165,0x12};
+  u32 mhz[64], expected[65];
+  for (unsigned i=0;i<65;i++)
+    expected[i]=(list[i].flags==0x0a?2407:5000)+5*list[i].number;
+  assert(parse(list,63,0,mhz)==63 && !memcmp(mhz,expected,63*sizeof(u32)));
+  assert(!replay("unique-63",mhz,63,valid,33));
+  assert(parse(list,64,0,mhz)==64 && !memcmp(mhz,expected,64*sizeof(u32)));
+  assert(!replay("unique-64",mhz,64,valid,34));
+  assert(parse(list,65,0,mhz)==0);
+  assert(!replay("unique-65",NULL,0,NULL,0));
+  u64 untouched=91;
+  assert(nw_wifi_scan_request_v1(&untouched,NULL,0,expected,65)==-EINVAL);
+  assert(untouched==91 && !scan_waiting && !ui.operation);
+}
+
+static void raw_limits(void) {
+  struct item list[129];
+  for (unsigned i=0;i<129;i++) list[i]=(struct item){1,36,0x12};
+  list[126]=(struct item){1,1,0x0a};
+  list[127]=(struct item){1,149,0x12};
+  u32 mhz[64];
+  const u32 expected[]={5180,2412,5745};
+  assert(parse(list,127,0,mhz)==2 && !memcmp(mhz,expected,2*sizeof(u32)));
+  assert(!replay("raw-127",mhz,2,expected,2));
+  assert(parse(list,128,0,mhz)==3 && !memcmp(mhz,expected,sizeof expected));
+  assert(!replay("raw-128",mhz,3,expected,3));
+  assert(parse(list,129,0,mhz)==0);
+  assert(parse(list,127,1,mhz)==0);
+  assert(parse(list,128,1,mhz)==0);
+  printf("raw-129 and short-127/128 unscoped\n");
+}
+
+static void band_limits(void) {
+  const struct item list[]={{1,1,0x2002},{1,36,0x12},{1,36,0},{1,1,0x0a},
+                            {1,36,0x12},{1,149,0x2002},{1,149,0x12},{1,1,0x2002}};
+  const struct item unsupported[]={{1,1,0x2002},{1,36,0},{1,149,0x2002}};
+  u32 mhz[64];
+  const u32 expected[]={5180,2412,5745};
+  assert(parse(list,ARRAY_SIZE(list),0,mhz)==3 && !memcmp(mhz,expected,sizeof expected));
+  assert(!replay("interleaved",mhz,3,expected,3));
+  assert(parse(unsupported,ARRAY_SIZE(unsupported),0,mhz)==0);
+  assert(!replay("unsupported-only",NULL,0,NULL,0));
+}
+
+static void name_limits(const struct item *raw, const u32 *valid) {
+  u8 req[0x214+128*12]={0}, target[32];
+  u32 mhz[64], n, length;
+  const struct item pair[]={{1,36,0x12},{1,1,0x0a}};
+  const u32 expected[]={5180,2412};
+  put_unaligned_le32(2,req+0x210);
+  memcpy(req+0x214,pair,sizeof pair);
+  for (unsigned i=0;i<10;i++) {
+    u8 *entry=req+12+i*40;
+    put_unaligned_le32(1,entry);
+    put_unaligned_le32(32,entry+4);
+    memset(entry+8,'a'+i,32);
+  }
+  put_unaligned_le32(1,req+8);
+  assert(!parse_menu(req,sizeof req,mhz,&n,target,&length) && length==32 && !memcmp(target,req+20,32));
+  assert(n==2 && !memcmp(mhz,expected,sizeof expected));
+  assert(!replay_target("ssid-one",mhz,n,expected,2,target,length));
+  put_unaligned_le32(2,req+8);
+  assert(!parse_menu(req,sizeof req,mhz,&n,target,&length) && !length);
+  assert(n==2 && !memcmp(mhz,expected,sizeof expected));
+  assert(!replay_target("ssid-two",mhz,n,expected,2,NULL,length));
+  put_unaligned_le32(0,req+16+40);
+  assert(!parse_menu(req,sizeof req,mhz,&n,target,&length) && !length);
+  assert(n==2 && !memcmp(mhz,expected,sizeof expected));
+  assert(!replay_target("ssid-wildcard",mhz,n,expected,2,NULL,length));
+  put_unaligned_le32(32,req+16+40);
+  put_unaligned_le32(10,req+8);
+  put_unaligned_le32(0,req+16+9*40);
+  put_unaligned_le32(128,req+0x210);
+  memcpy(req+0x214,raw,128*12);
+  u32 original[64];
+  assert(parse(raw,128,0,original)==64);
+  assert(!parse_menu(req,sizeof req,mhz,&n,target,&length) && !length && n==64);
+  assert(!memcmp(mhz,original,sizeof original) && mhz[63]==2412);
+  assert(!replay_target("ssid-nine-plus-wildcard",mhz,n,valid,34,NULL,length));
+  put_unaligned_le32(11,req+8);
+  assert(parse_menu(req,sizeof req,mhz,&n,target,&length)==EINVAL);
+  put_unaligned_le32(2,req+8);
+  put_unaligned_le32(33,req+16+40);
+  assert(parse_menu(req,sizeof req,mhz,&n,target,&length)==EINVAL);
+  printf("ssid-count-11 and ssid-length-33 rejected\n");
+}
+
+static int window_cases(void) {
+  static const unsigned five[]={36,40,44,48,52,56,60,64,100,104,108,112,116,120,124,128,132,136,140,149,153,157};
+  for (unsigned i=0;i<13;i++) channel[i].center_freq=2412+i*5;
+  channel[12].flags=IEEE80211_CHAN_DISABLED;
+  channel[13]=(struct ieee80211_channel){2484,IEEE80211_CHAN_NO_20MHZ};
+  for (unsigned i=0;i<22;i++) channel[i+14].center_freq=5000+5*five[i];
+  channel[36].center_freq=5955;
+  struct ieee80211_supported_band bands[]={{4,14,channel},{4,22,channel+14},{4,1,channel+36}};
+  rd.wiphy.bands[0]=bands; rd.wiphy.bands[1]=bands+1; rd.wiphy.bands[NL80211_BAND_6GHZ]=bands+2;
+  int absent[]={5825,0}, blocked[]={2472,2484,0}, explicit6[]={5955,0};
+  int malformed[]={2412,7126,5180,0};
+  assert(submit(malformed)==-EINVAL && !rd.scan_req);
+  assert(submit(absent)==-EINVAL && submit(blocked)==-EINVAL && !rd.scan_req);
+  assert(!submit(explicit6) && rd.scan_req->req.n_channels==1 && rd.scan_req->req.channels[0]==channel+36);
+  free(rd.scan_req); rd.scan_req=NULL;
+
+  u32 mhz[64];
+  struct item raw[129]={0};
+  for (unsigned i=0;i<63;i++) raw[i]=(struct item){1,i+1,0x2002};
+  raw[63]=(struct item){1,2,0x0a};  // Duplicate across the old raw window.
+  for (unsigned i=0;i<64;i++) {
+    if (i<11) raw[64+i]=(struct item){1,i+2,0x0a};
+    else raw[64+i]=(struct item){1,i<33?five[i-11]:i-32,0x12};
+  }
+  raw[127]=(struct item){1,1,0x0a};
+  assert(parse(raw,128,0,mhz)==64 && mhz[0]==2417 && mhz[11]==5180 && mhz[63]==2412);
+  u32 valid[34];
+  memcpy(valid,mhz,33*sizeof(u32)); valid[33]=2412;
+  if (replay("first-128",mhz,64,valid,34)) return 1;
+  struct item next[]={{1,36,0x12},{1,36,0x12},{1,1,0x2002}};
+  assert(parse(next,3,0,mhz)==1 && mhz[0]==5180);
+  if (replay("second",mhz,1,mhz,1)) return 1;
+  for (unsigned n=32;n<=33;n++) {
+    assert(parse(raw,64+n,0,mhz)==n);
+    if (replay("boundary",mhz,n,mhz,n)) return 1;
+  }
+  unique_limits(raw+64,valid);
+  raw_limits();
+  band_limits();
+  name_limits(raw,valid);
+
+  // Independently exercise all 64 entries through sheng/control even when
+  // the pinned frontend falls back to an unscoped scan above 32 entries.
+  assert(parse(raw,128,0,mhz)==64);
+  int direct[65]={0};
+  for (unsigned i=0;i<64;i++) direct[i]=(int)mhz[i];
+  int rc=submit(direct);
+  if (!rc) {
+    assert(rd.scan_req && rd.scan_req->req.n_channels==34);
+    for (unsigned i=0;i<34;i++) assert(rd.scan_req->req.channels[i]->center_freq==valid[i]);
+    printf("direct-64 kept=34 tail=%u\n",rd.scan_req->req.channels[33]->center_freq);
+    free(rd.scan_req); rd.scan_req=NULL;
+  } else {
+    assert(!rd.scan_req);
+    printf("direct-64 rc=%d channels=0\n",rc);
+  }
+
+  const struct item mixed[]={{1,36,0x12},{1,36,0x12},{1,1,0x2002},{1,13,0x0a},
+                             {1,165,0x12},{1,14,0x0a},{1,1,0x0a}};
+  const u32 expected[]={5180,2412};
+  assert(parse(mixed,ARRAY_SIZE(mixed),0,mhz)==5 && mhz[2]==5825);
+  if (replay("mixed-absent",mhz,5,expected,2)) return 1;
+  if (replay("after-mixed",expected+1,1,expected+1,1)) return 1;
+
+  return rc!=0;
+}

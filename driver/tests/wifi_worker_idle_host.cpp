@@ -144,6 +144,25 @@ int main() {
     assert(d.step(9000,true,true,false,0,false)==D::None);
     assert(d.step(10000,true,true,true,1,true)==D::None && d.done);
     assert(!d.attempts);
+    // A menu that issues empty, short scans more frequently than the
+    // four-second grace period cannot indefinitely suppress discovery.
+    d={};
+    assert(d.step(0,true,true,true,0,false)==D::Ready);
+    for(unsigned i=1;i<12;++i)assert(d.step(i*1000,true,true,true,i,false)==D::None);
+    assert(d.step(12000,true,true,false,12,false)==D::None);
+    assert(d.step(12500,true,true,true,12,false)==D::Scan);
+    assert(d.step(12600,true,true,true,13,false)==D::None);
+    assert(d.step(12700,true,true,true,14,false)==D::None);
+    assert(d.step(12800,true,false,true,14,false)==D::None);
+    assert(d.step(28000,true,true,true,14,false)==D::Ready);
+    assert(d.step(30000,true,true,true,15,false)==D::None);
+    assert(d.step(31000,true,true,true,16,true)==D::None && d.done && d.attempts==1);
+    d={};
+    assert(d.step(1000,true,true,true,20,false)==D::Ready);
+    assert(d.step(2000,true,true,true,21,false)==D::None);
+    assert(d.step(100,true,true,true,0,false)==D::None);
+    assert(d.step(4099,true,true,true,0,false)==D::None);
+    assert(d.step(4100,true,true,true,0,false)==D::Scan);
     reset(false, 10);
     run();
     assert(sim.sleeps == std::vector<unsigned>(10, 1)); // no proven MSI

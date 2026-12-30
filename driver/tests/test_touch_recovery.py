@@ -746,6 +746,7 @@ struct HarnessState {
     std::vector<uint64_t> modeWrites;
     uint64_t nowNs = 1000000ULL;
     bool bootTouchIdleDisable = false;
+    unsigned bootDesktopDrag = 0;
     bool bootTouchFhopDisable = false;
     bool bootLiveRate = false;
     bool mockFrameIdle = false;
@@ -868,6 +869,24 @@ IOReturn IOHIDDevice::handleReport(IOMemoryDescriptor *desc, IOHIDReportType, IO
 
 extern "C" bool PE_parse_boot_argn(const char *arg, void *out, int len) {
     if (!out || len < 4) return false;
+    const unsigned mode = gH.bootDesktopDrag;
+    if (!strcmp(arg, "gk-drag") && (mode == 1u || mode == 2u || mode == 4u)) {
+        *static_cast<uint32_t *>(out) = mode == 4u ? 0u : mode;
+        return true;
+    }
+    if (mode >= 3u) {
+        uint32_t value = 0;
+        if (!strcmp(arg, "gk3")) value = 1;
+        else if (!strcmp(arg, "gaokun-landscape")) value = mode != 5u;
+        else if (!strcmp(arg, "gaokun-nvme")) value = mode == 6u ? 1 : 9;
+        else if (!strcmp(arg, "gaokun-esp-rw")) value = mode == 7u;
+        else if (!strcmp(arg, "gaokun-usb-store")) value = mode == 8u;
+        else value = UINT32_MAX;
+        if (value != UINT32_MAX) {
+            *static_cast<uint32_t *>(out) = value;
+            return true;
+        }
+    }
     if (!strcmp(arg, "gk-touch-idle") && gH.bootTouchIdleDisable) {
         *static_cast<uint32_t *>(out) = 0u;
         return true;
@@ -1664,6 +1683,37 @@ int main() {
     assert(gH.stopped && gH.reportsBeforeStop == 1u && !gH.reportsAfterStop);
     dev->release();
     assert(IOBufferMemoryDescriptor::live == 0u);
+
+    // The recovery entry still selects SPI even with a display UUID
+    // available. Only the published HID collection changes. Verify a
+    // press, sustained movement, a direction reversal and physical lift.
+    // Explicit on, invalid, installed, explicit off, portrait, other
+    // storage, writable ESP, and USB-root profiles, respectively.
+    for (unsigned mode : {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u}) {
+        resetAll(Scenario::StopWithActiveContact);
+        gH.bootDesktopDrag = mode;
+        auto *desktop = publishHid();
+        const bool desktopMode = mode == 1u || mode == 3u;
+        assert(desktop && desktop->isNative() == !desktopMode);
+        if (desktopMode) {
+            for (int px : {30, 30, 30, 44, 100, 155, 102, 30}) {
+                const int xx = gaokun::project(px, 2559, 30480);
+                const int yy = gaokun::project(40, 1599, 20320);
+                desktop->frame(1, &id, &xx, &yy, false);
+                assert(desktop->routedTip() && gH.sentReports.back()[0] == 1);
+                assert(gH.sentReports.back().size() == 7);
+                const auto &b = gH.sentReports.back();
+                assert(b[1]+256*b[2] == px*32767/2559 && b[3]+256*b[4] == 40*32767/1599);
+                gH.nowNs += 16666667;
+            }
+            desktop->frame(0, nullptr, nullptr, nullptr, false);
+            assert(!desktop->routedTip() && gH.sentReports.back()[0] == 0);
+            assert(gTouch.down == 1 && gTouch.up == 1 && gTouch.drags == 1);
+        }
+        desktop->stop(gH.provider);
+        desktop->release();
+        assert(IOBufferMemoryDescriptor::live == 0u);
+    }
 
     // Scenario A: Stop-with-active-contact during pace().
     resetAll(Scenario::StopWithActiveContact);

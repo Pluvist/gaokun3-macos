@@ -10,7 +10,7 @@ struct CorePump {
     Request &power;
     TtySession &tty;
     bool fault=false;
-    bool gap=false, gapTx=false, pending=false;
+    bool gap=false, gapTx=false, pending=false, rxBlocked=false;
     unsigned frames=0;
     uint64_t lastTx=0;
     bool valid() const {return !fault && power.get()==Request::Ready && tty.sameClient();}
@@ -37,6 +37,8 @@ struct CorePump {
         if(!self.valid())return 0;
         unsigned put=self.tty.receive(data,unsigned(n));
         if(put>n){self.fault=true;return 0;}
+        // flush() retries short copies until the TTY takes all or refuses.
+        self.rxBlocked=!put;
         auto &events=self.power.metrics.events;
         events=put>UINT32_MAX-events?UINT32_MAX:events+put;
         return put;
@@ -191,18 +193,19 @@ struct CorePump {
             // Keep both steps for immediate writes (including partial H4).
             if(!deadline && gk_runtime_idle(q))deadline=qbt_deadline(q);
             const bool clean=deadline && !pending;
+            uint64_t wakeAt=0;
             if(timerDue(deadline,now)){
                 // An uncached link may be waiting for WAKE_ACK. A timed step
                 // must not expire that wait ahead of a buffered ACK, or send
-                // SLEEP_IND ahead of queued TTY data. The post-poll step
-                // still runs this pass, even if the input makes no progress.
+                // SLEEP_IND ahead of queued TTY data. Always retry a blocked
+                // delivery, even without a new byte to prompt a flush.
                 const auto next=deadline?deadline:qbt_deadline(q);
                 const bool timed=next && next!=UINT64_MAX;
                 deadline=0;
                 if(!timed || (timerDue(next,now) && !pending && !port.pendingRx() && !tty.link->pending())) {
                     qbt_step(q);
                     if(fault || gk_runtime_failed(q))return "core-tx";
-                }
+                } else if(!rxBlocked)wakeAt=gk_runtime_wake_deadline(q);
             }
             // Synchronous RX can cross the wake deadline with an ACK
             // already behind a full poll. Only on that tick, allow up to
@@ -221,6 +224,7 @@ struct CorePump {
                     if(now-lastPoll>1)progress=now;
                 }
                 deadline=0;
+                wakeAt=0;
                 // The status read itself can straddle a clock tick. Keep
                 // the byte for a surviving retry, but expire this one first.
                 if(retry && ticks(this)!=retry){pending=true;break;}
@@ -255,7 +259,9 @@ struct CorePump {
             // Without I/O the deadline is unchanged, but it can expire
             // during polling. Preserve the second step before a close.
             const bool work=deadline!=UINT64_MAX && (!deadline || deadline<=ticks(this));
-            if(work) {
+            // A silent wake wait still polls both endpoints and samples
+            // the watchdog. Recheck the retry time after the last poll.
+            if(work && (!wakeAt || admitted || wakeAt<=ticks(this))) {
                 deadline=0;
                 qbt_step(q);
                 if(fault || gk_runtime_failed(q))return "core-fault";

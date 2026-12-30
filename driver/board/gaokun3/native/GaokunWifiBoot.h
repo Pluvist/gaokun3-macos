@@ -20,8 +20,8 @@ struct Start {
 struct Discovery {
     enum Action { None, Ready, Scan };
     bool announced=false,done=false;
-    unsigned attempts=0,observed=0;
-    unsigned long long since=0;
+    unsigned attempts=0,observed=0,emptyChanges=0;
+    unsigned long long since=0,window=0;
     Action step(unsigned long long now,bool net,bool control,bool idle,unsigned scans,
                 bool held) {
         if(done || !net)return None;
@@ -35,10 +35,26 @@ struct Discovery {
             since=now;
             return None;
         }
-        if(!announced) {announced=true;observed=scans;since=now;return Ready;}
-        if(scans!=observed || now<since) {observed=scans;since=now;return None;}
-        if(now-since<4000)return None;
-        since=now;
+        if(!announced || now<window || now<since || scans<observed) {
+            const bool notify=!announced;
+            announced=true;
+            observed=scans;
+            since=window=now;
+            emptyChanges=0;
+            return notify ? Ready : None;
+        }
+        if(scans!=observed) {
+            observed=scans;
+            since=now;
+            if(emptyChanges<2)++emptyChanges;
+        }
+        // Repeated empty channel-limited menu scans used to postpone the
+        // all-band fallback forever. Give the client a bounded head start.
+        // This path is reached only at an idle sample, never while OFF,
+        // joining, on the air, linked or without a control client.
+        if(now-since<4000 && (emptyChanges<2 || now-window<12000))return None;
+        since=window=now;
+        emptyChanges=0;
         done=++attempts>=2;
         return Scan;
     }
