@@ -52,8 +52,21 @@ with open(os.environ["GK3_APFS_LAYOUT"], "x") as f:
 PY
     # Stage the pinned Objective-C++ patches, GPU references and touch
     # headers. A bare checkout would silently skip their host tests.
-    python3.12 -B tools/fetch.py
-    python3.12 -B tools/fetch.py --audio-mic
+    # A failed Git transfer may end with early EOF. Keep prior complete
+    # checkouts and re-run only the idempotent pinned fetcher. Never
+    # retry a failed test, patch or checksum.
+    fetch_pinned() {
+      local attempt
+      for attempt in 1 2 3; do
+        if python3.12 -B tools/fetch.py "$@"; then return 0; fi
+        if [ "$attempt" = 3 ]; then return 1; fi
+        echo "Retrying source checkout after attempt $attempt" >&2
+        sleep "$((attempt * 5))"
+        export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.version GIT_CONFIG_VALUE_0=HTTP/1.1
+      done
+    }
+    (fetch_pinned)
+    (fetch_pinned --audio-mic)
     PYTHONPATH=tools/_lib python3.12 -B - <<'PY'
 from pathlib import Path
 from tempfile import TemporaryDirectory
