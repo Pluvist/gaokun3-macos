@@ -19,7 +19,7 @@ jobs:
   build:
     name: R2 ${{ matrix.kind }}
     if: github.repository == 'Pluvist/gaokun3-macos' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
-    runs-on: ${{ (matrix.kind == 'tools') && 'macos-15' || 'macos-26' }}
+    runs-on: ${{ (matrix.kind == 'tools' || matrix.kind == 'checks') && 'macos-15' || 'macos-26' }}
     timeout-minutes: 330
     strategy:
       fail-fast: false

@@ -414,8 +414,9 @@ int main() {
         assert(current->ledger.drainPendingCoalitionNs() == 0u);
         pool.release(current, newGen);
     }
-    assert(gFaultCount == 0u);
 #endif
+    // The shared submit and retire paths must be fault-free on every host.
+    assert(gFaultCount == 0u);
     gActiveLog = nullptr;
     puts("PASS staged NativeAdrenoSubmit wait/retireCompleted order-invariance & coalescing (ASan/UBSan)");
     return 0;

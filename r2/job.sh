@@ -76,7 +76,9 @@ with TemporaryDirectory() as tmp:
     native_touch.himax_tracker(Path(tmp))
 PY
     test -s .build/upstream/NativeMetal-latest/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
-    python3.12 -B -m unittest discover -s tests -v
+    # Exercise integration and sanitizer harnesses too, using the same
+    # entry point as make check-candidates in the kernel job.
+    python3.12 -B tests/check_rework.py
     ;;
   *) exit 2 ;;
 esac
